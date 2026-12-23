@@ -1894,8 +1894,8 @@
       }
       .tank-info { width: 100%; }
       .quick-dock { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .schematic { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-      .schematic li { border-bottom: 1px solid var(--hairline); }
+      .schematic { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+      .schematic li { border-bottom: none; }
       .info-rows.info-card { grid-template-columns: 1fr; }
       .info-row { border-right: none; border-bottom: 1px solid var(--hairline); }
       .info-row:last-child { border-bottom: none; }
@@ -1927,7 +1927,7 @@
       .tank-scale { width: 64px; height: 240px; }
       .tank-glass { width: 158px; height: 240px; }
       .tank-readout-pill strong { font-size: 44px; }
-      .schematic { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .schematic { grid-template-columns: repeat(5, minmax(0, 1fr)); }
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -2516,6 +2516,118 @@
     }
     .logs-box::-webkit-scrollbar-track {
       background: transparent;
+    }
+
+    /* Keep all 5 schematic stages on a single horizontal row at every width */
+    .schematic {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
+    .schematic li {
+      justify-content: flex-start;
+      gap: 6px;
+    }
+    @media (max-width: 760px) {
+      .schematic li {
+        padding: 12px 4px;
+        border-bottom: none;
+      }
+      .schematic svg.art {
+        width: 42px;
+        height: 42px;
+      }
+      .sch-name {
+        font-size: 10.5px;
+        white-space: nowrap;
+      }
+      .schematic b {
+        font-size: 12px;
+        white-space: nowrap;
+      }
+    }
+    @media (max-width: 480px) {
+      .schematic li {
+        padding: 10px 2px;
+        gap: 4px;
+      }
+      .schematic svg.art {
+        width: 34px;
+        height: 34px;
+      }
+      .sch-name {
+        font-size: 9.5px;
+        letter-spacing: 0;
+        white-space: nowrap;
+      }
+      .schematic b {
+        font-size: 11px;
+        letter-spacing: 0;
+        white-space: nowrap;
+      }
+    }
+
+    /* Keep Emergency Stop label on a single line across desktop & mobile */
+    .btn-emergency {
+      white-space: nowrap;
+      text-transform: none;
+      letter-spacing: 0.02em;
+      font-size: clamp(11.5px, 3.2vw, 13.5px);
+      padding: 12px 14px;
+    }
+    .btn-emergency svg {
+      flex-shrink: 0;
+    }
+
+    /* Always show MQTT status text (Online / Disconnect / Simulator / Error) cleanly on mobile */
+    @media (max-width: 520px) {
+      .mqtt-pill {
+        height: 32px;
+        padding: 0 8px;
+        gap: 5px;
+      }
+      #mqttStatusText {
+        display: inline !important;
+        font-size: 10.5px;
+        letter-spacing: 0.2px;
+        white-space: nowrap;
+      }
+      .brand-icon {
+        width: 30px;
+        height: 30px;
+      }
+      .btn-pill {
+        height: 32px;
+        padding: 0 8px;
+        font-size: 10.5px;
+      }
+      .btn-icon {
+        width: 30px;
+        min-width: 30px;
+        height: 32px;
+      }
+    }
+    @media (max-width: 360px) {
+      .mqtt-pill {
+        height: 28px;
+        padding: 0 6px;
+        gap: 4px;
+      }
+      #mqttStatusText {
+        font-size: 9.5px;
+      }
+      .brand-icon {
+        width: 26px;
+        height: 26px;
+      }
+      .btn-pill {
+        height: 28px;
+        padding: 0 6px;
+        font-size: 9.5px;
+      }
+      .btn-icon {
+        width: 28px;
+        min-width: 28px;
+        height: 28px;
+      }
     }
   </style>
 </head>
@@ -3232,7 +3344,7 @@
       addLog(`กำลังเชื่อมต่อ MQTT Broker: ${MQTT_CONFIG.endpoint}`, 'info');
 
       const cred = JSON.parse(localStorage.getItem('aqua_cred') || 'null');
-      if (!cred) { setConnUI('error', 'ยังไม่เข้าระบบ', 'ยังไม่เข้าระบบ', '… กดปุ่มเข้าระบบเพื่อเชื่อมต่อ', 0, 'var(--warning)'); return; }
+      if (!cred) { setConnUI('error', 'Offline', 'ยังไม่เข้าระบบ', '… กดปุ่มเข้าระบบเพื่อเชื่อมต่อ', 0, 'var(--warning)'); return; }
       appState.mqttClient = mqtt.connect(MQTT_CONFIG.endpoint, { ...MQTT_CONFIG.options, ...cred });
 
       appState.mqttClient.on('connect', () => {
