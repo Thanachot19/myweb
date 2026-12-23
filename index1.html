@@ -1,0 +1,4566 @@
+<!DOCTYPE html>
+<html lang="th" data-theme="dark">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#060911">
+  <title>SOLARWATER — ระบบกรองน้ำโซลาร์เซลล์</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%2338bdf8'/%3E%3Cstop offset='100%25' stop-color='%230071e3'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='9' fill='url(%23g)'/%3E%3Cpath d='M16 7l6.2 6.2a8.8 8.8 0 1 1-12.4 0z' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linejoin='round'/%3E%3C/svg%3E">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap"
+    rel="stylesheet">
+
+  <!-- MQTT.js for Secure WebSocket (wss://mqtt.pichyy.qzz.io/mqtt) -->
+  <script src="https://unpkg.com/mqtt@4.3.7/dist/mqtt.min.js"></script>
+
+  <style>
+    /* =====================================================================
+       SOLARWATER — SpaceX Aerospace / Mission Control Design System
+       Tokens derived from DESIGN-spacex.md (Pure Black + White + Hairlines)
+       Critical-only semantic colors preserved for safety alerts.
+       ===================================================================== */
+    :root {
+      /* Light surface (SpaceX /shop palette) */
+      --bg-page: #ffffff;
+      --bg-card: #ffffff;
+      --bg-card-solid: #ffffff;
+      --bg-subtle: #f0f0fa;
+      --nav-glass: rgba(255, 255, 255, 0.96);
+
+      --text-main: #000000;
+      --text-muted: #5a5a5f;
+      --hairline: #e0e0e8;
+      --hairline-strong: #000000;
+      --card-border: #e0e0e8;
+
+      --primary: #000000;
+      --primary-soft: rgba(0, 0, 0, 0.06);
+      --cyan: #000000;
+      --cyan-soft: rgba(0, 0, 0, 0.06);
+      --on-accent: #ffffff;
+
+      /* Neutral status defaults + Critical-only alert colors */
+      --success: #000000;
+      --success-soft: #f0f0fa;
+      --warning: #b07a00;
+      --warning-soft: rgba(240, 192, 64, 0.14);
+      --danger: #d92d20;
+      --danger-soft: rgba(217, 45, 32, 0.10);
+
+      --tank-fill: #000000;
+      --tank-fill-low: repeating-linear-gradient(45deg, #d99b00 0 10px, #a87600 10px 20px);
+      --tank-glass-bg: #f7f7fb;
+      --schematic-line: #b4b4c0;
+      --schematic-active: #000000;
+      --gauge-track: #e0e0e8;
+      --chart-grid: #e0e0e8;
+
+      --r-xs: 4px;
+      --r-sm: 8px;
+      --r-md: 16px;
+      --r-lg: 8px;
+      --r-pill: 32px;
+      --r-full: 9999px;
+
+      --font-display: 'D-DIN-Bold', 'Barlow Condensed', 'Arial Narrow', 'Inter', 'IBM Plex Sans Thai', sans-serif;
+      --font-sans: 'IBM Plex Sans Thai', 'Inter', 'D-DIN', Arial, sans-serif;
+    }
+
+    [data-theme="dark"] {
+      /* Pure SpaceX Mission Canvas */
+      --bg-page: #000000;
+      --bg-card: #0a0a0a;
+      --bg-card-solid: #0a0a0a;
+      --bg-subtle: #111114;
+      --nav-glass: rgba(0, 0, 0, 0.92);
+
+      --text-main: #ffffff;
+      --text-muted: #9a9aa2;
+      --hairline: #3a3a3f;
+      --hairline-strong: #ffffff;
+      --card-border: #3a3a3f;
+
+      --primary: #ffffff;
+      --primary-soft: rgba(255, 255, 255, 0.08);
+      --cyan: #f0f0fa;
+      --cyan-soft: rgba(255, 255, 255, 0.08);
+      --on-accent: #000000;
+
+      /* Neutral status defaults + Critical-only alert colors */
+      --success: #ffffff;
+      --success-soft: rgba(255, 255, 255, 0.08);
+      --warning: #f0c040;
+      --warning-soft: rgba(240, 192, 64, 0.12);
+      --danger: #ff453a;
+      --danger-soft: rgba(255, 69, 58, 0.12);
+
+      --tank-fill: #f0f0fa;
+      --tank-fill-low: repeating-linear-gradient(45deg, #f0c040 0 10px, #9e7710 10px 20px);
+      --tank-glass-bg: #050506;
+      --schematic-line: #3a3a3f;
+      --schematic-active: #ffffff;
+      --gauge-track: #26262a;
+      --chart-grid: #26262a;
+    }
+
+    /* Reset */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      overflow-x: clip;
+      background-color: var(--bg-page);
+      color: var(--text-main);
+    }
+
+    body {
+      font-family: var(--font-sans);
+      font-size: 15px;
+      line-height: 1.5;
+      letter-spacing: 0.01em;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      -webkit-font-smoothing: antialiased;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    /* Subtle flat blueprint grid texture on dark canvas (no gradients/glow) */
+    [data-theme="dark"] body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      background-image:
+        linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+      background-size: 64px 64px;
+    }
+
+    /* Tabular numerals for telemetry stability */
+    .tank-readout strong,
+    .hero-tds-val strong,
+    .info-row b,
+    .kpi-val,
+    .stat-mini-val,
+    .ctrl-stat-val,
+    .log-time,
+    .sim-slider-head b,
+    .threshold-head b,
+    .gauge-center,
+    #flowBattVal {
+      font-variant-numeric: tabular-nums;
+    }
+
+    svg.icon {
+      width: 16px;
+      height: 16px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.6;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      flex-shrink: 0;
+    }
+
+    /* Mission Micro-Cap Eyebrow */
+    .sx-eyebrow {
+      display: block;
+      font-family: var(--font-display);
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1.6;
+      letter-spacing: 1.4px;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    /* ================= Splash Intro ================= */
+    .splash-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: #000000;
+      color: #ffffff;
+      transition: opacity 0.45s ease, visibility 0.45s ease;
+    }
+
+    .splash-overlay.hide {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .splash-logo {
+      width: 64px;
+      height: 64px;
+      border: 1px solid #ffffff;
+      border-radius: var(--r-xs);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #000000;
+    }
+
+    .splash-logo svg {
+      width: 30px;
+      height: 30px;
+      stroke: #ffffff;
+      fill: none;
+      stroke-width: 1.5;
+    }
+
+    .splash-title {
+      margin-top: 20px;
+      font-family: var(--font-display);
+      font-size: 40px;
+      font-weight: 700;
+      line-height: 0.95;
+      letter-spacing: 3.2px;
+      text-transform: uppercase;
+    }
+
+    .splash-sub {
+      margin-top: 8px;
+      font-size: 12px;
+      letter-spacing: 1.2px;
+      color: #9a9aa2;
+      text-transform: uppercase;
+    }
+
+    .splash-bar {
+      margin-top: 28px;
+      width: 160px;
+      height: 1px;
+      background: #3a3a3f;
+      overflow: hidden;
+    }
+
+    .splash-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: #ffffff;
+      animation: splashLoad 0.7s ease forwards;
+    }
+
+    @keyframes splashLoad {
+      from { width: 0%; }
+      to { width: 100%; }
+    }
+
+    /* Entrance reveal */
+    .reveal {
+      opacity: 0;
+      transform: translateY(10px);
+      transition: opacity 0.45s ease, transform 0.45s ease;
+    }
+    body.ready .reveal {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    body.ready .reveal.d1 { transition-delay: 0.04s; }
+    body.ready .reveal.d2 { transition-delay: 0.08s; }
+    body.ready .reveal.d3 { transition-delay: 0.12s; }
+    body.ready .reveal.d4 { transition-delay: 0.16s; }
+    body.ready .reveal.d5 { transition-delay: 0.20s; }
+
+    /* ================= Top Navigation Overlay Bar ================= */
+    .top-shell {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: var(--nav-glass);
+      border-bottom: 1px solid var(--hairline);
+    }
+
+    .top-shell-inner {
+      max-width: 1280px;
+      margin: 0 auto;
+      min-height: 68px;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      padding: 12px 28px;
+      gap: 16px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      color: var(--text-main);
+      text-decoration: none;
+      white-space: nowrap;
+      justify-self: start;
+    }
+
+    .brand-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: var(--r-xs);
+      border: 1px solid var(--hairline-strong);
+      background: transparent;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-main);
+      flex-shrink: 0;
+    }
+
+    .brand-text {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.1;
+    }
+
+    .brand-title {
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 18px;
+      letter-spacing: 2.2px;
+      text-transform: uppercase;
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+      letter-spacing: 0.4px;
+      margin-top: 2px;
+    }
+
+    /* Segmented Uppercase Nav Tabs */
+    .page-tabs {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 0;
+      background: transparent;
+    }
+
+    .page-tab {
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+      font-weight: 600;
+      letter-spacing: 0.9px;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: var(--r-pill);
+      padding: 8px 16px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      white-space: nowrap;
+      transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .page-tab:hover {
+      color: var(--text-main);
+      border-color: var(--hairline);
+    }
+
+    .page-tab.active {
+      color: var(--text-main);
+      border-color: var(--hairline-strong);
+      background: transparent;
+    }
+
+    /* Right Nav Controls */
+    .nav-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      justify-self: end;
+      flex-wrap: nowrap;
+    }
+
+    .mqtt-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      height: 36px;
+      padding: 0 12px;
+      border-radius: var(--r-pill);
+      background: transparent;
+      border: 1px solid var(--hairline);
+      color: var(--text-main);
+      font-family: var(--font-display);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .dot.connected {
+      background: var(--text-main);
+      animation: pulseDot 2.2s infinite;
+    }
+
+    .dot.connecting {
+      background: var(--warning);
+      border-radius: 0;
+      transform: rotate(45deg);
+      animation: pulseDot 1s infinite;
+    }
+
+    .dot.error {
+      background: var(--danger);
+      border-radius: 0;
+    }
+
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.35; }
+    }
+
+    /* Ghost Pill CTA (SpaceX Signature Button) */
+    .btn-pill {
+      height: 36px;
+      padding: 0 16px;
+      border-radius: var(--r-pill);
+      border: 1px solid var(--hairline-strong);
+      background: transparent;
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.9px;
+      text-transform: uppercase;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      white-space: nowrap;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .btn-pill:hover {
+      background: var(--primary);
+      color: var(--on-accent);
+    }
+
+    .btn-pill:active {
+      opacity: 0.8;
+    }
+
+    .btn-pill.ghost {
+      border-color: var(--hairline);
+      color: var(--text-muted);
+    }
+
+    .btn-pill.ghost:hover {
+      border-color: var(--hairline-strong);
+      background: transparent;
+      color: var(--text-main);
+    }
+
+    .btn-icon {
+      width: 36px;
+      min-width: 36px;
+      padding: 0;
+      border-color: var(--hairline);
+      color: var(--text-main);
+    }
+
+    .btn-icon:hover {
+      border-color: var(--hairline-strong);
+      background: var(--primary);
+      color: var(--on-accent);
+    }
+
+    button:disabled,
+    input:disabled {
+      opacity: 0.38;
+      cursor: not-allowed;
+    }
+
+    /* ================= Page Views & Container ================= */
+    .page-view {
+      display: none;
+    }
+    .page-view.active {
+      display: block;
+      animation: pageFadeIn 0.2s ease;
+    }
+    @keyframes pageFadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .main {
+      width: 100%;
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 28px 28px 64px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    .sec-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--hairline);
+    }
+
+    .sec-head h3 {
+      font-family: var(--font-display);
+      font-size: 26px;
+      font-weight: 700;
+      line-height: 1.08;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      color: var(--text-main);
+    }
+
+    .sec-head p {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    /* ================= Login Modal ================= */
+    #loginBox {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 9000;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: var(--bg-page);
+      color: var(--text-main);
+    }
+    body.locked { overflow: hidden; }
+    body.locked > * { visibility: hidden; }
+    body.locked > .splash-overlay:not(.hide) { visibility: visible; }
+    body.locked > #loginBox { display: flex; visibility: visible; }
+
+    #loginBox form {
+      width: 100%;
+      max-width: 360px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      text-align: center;
+      padding: 36px 28px;
+      border: 1px solid var(--hairline);
+      border-radius: var(--r-xs);
+      background: var(--bg-card);
+    }
+
+    #loginBox h2 {
+      font-family: var(--font-display);
+      font-size: 32px;
+      font-weight: 700;
+      letter-spacing: 2.4px;
+      text-transform: uppercase;
+      line-height: 1;
+    }
+
+    #loginBox p {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    #loginBox input {
+      min-height: 44px;
+      padding: 10px 14px;
+      border-radius: var(--r-xs);
+      border: 1px solid var(--hairline);
+      background: var(--bg-page);
+      color: var(--text-main);
+      font: inherit;
+      font-size: 15px;
+      outline: none;
+    }
+
+    #loginBox input:focus {
+      border-color: var(--hairline-strong);
+    }
+
+    #loginBox .btn-pill {
+      height: 44px;
+      font-size: 13px;
+      letter-spacing: 1.2px;
+    }
+
+    #loginMsg {
+      color: var(--danger);
+      font-size: 13px;
+      min-height: 18px;
+    }
+
+    /* ================= Alert & Simulator Banners ================= */
+    .alert-banner {
+      display: none;
+      max-width: 1144px;
+      width: calc(100% - 40px);
+      margin: 16px auto 0;
+      padding: 12px 18px;
+      border-radius: var(--r-xs);
+      border: 1px solid var(--hairline);
+      font-size: 13.5px;
+      font-weight: 600;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--bg-card);
+    }
+    .alert-banner.show { display: flex; }
+    .alert-banner.danger {
+      border-color: var(--danger);
+      background: var(--danger-soft);
+      color: var(--danger);
+    }
+    .alert-banner.warning {
+      border-color: var(--warning);
+      border-style: dashed;
+      background: var(--warning-soft);
+      color: var(--warning);
+    }
+    .alert-banner-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .sim-warning {
+      display: none;
+      padding: 9px 16px;
+      text-align: center;
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      background: #f0c040;
+      color: #000000;
+      border-bottom: 1px solid #000000;
+    }
+    body.sim-on .sim-warning { display: block; }
+
+    body.stale .kpi-val,
+    body.stale #heroTankPct,
+    body.stale #labelTankTds {
+      opacity: 0.35;
+    }
+
+    /* ================= PAGE 1: HERO (Wireframe Blueprint Tank) ================= */
+    .hero {
+      max-width: 1200px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 28px 28px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .hero-top-title {
+      text-align: center;
+      padding-bottom: 8px;
+    }
+
+    .hero-top-title h1 {
+      font-family: var(--font-display);
+      font-size: clamp(40px, 6vw, 68px);
+      font-weight: 700;
+      line-height: 0.95;
+      letter-spacing: 1.6px;
+      text-transform: uppercase;
+      color: var(--text-main);
+    }
+
+    .hero-stage {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: center;
+      gap: 48px;
+      padding: 40px 44px;
+      background: var(--bg-card);
+      border: 1px solid var(--hairline);
+      border-radius: var(--r-xs);
+    }
+
+    .hero-stage.aura-low {
+      border-color: var(--warning);
+    }
+
+    /* Wireframe 50L Tank */
+    .tank-assembly {
+      position: relative;
+      display: flex;
+      align-items: flex-end;
+      gap: 16px;
+      padding-top: 14px;
+    }
+
+    .tank-scale {
+      position: relative;
+      width: 84px;
+      height: 290px;
+      border-right: 1px solid var(--hairline);
+      flex-shrink: 0;
+    }
+
+    .scale-tick {
+      position: absolute;
+      right: 0;
+      width: 8px;
+      height: 1px;
+      background: var(--hairline);
+    }
+
+    .scale-badge {
+      position: absolute;
+      right: 12px;
+      transform: translateY(50%);
+      font-family: var(--font-display);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      white-space: nowrap;
+      padding: 2px 6px;
+      border: 1px solid var(--hairline);
+      background: var(--bg-page);
+      color: var(--text-main);
+    }
+    .scale-badge.high { border-color: var(--text-main); }
+    .scale-badge.low { border-color: var(--warning); color: var(--warning); }
+
+    .tank-glass {
+      position: relative;
+      width: 196px;
+      height: 290px;
+      border: 1px solid var(--hairline-strong);
+      border-radius: var(--r-xs);
+      background: var(--tank-glass-bg);
+      overflow: hidden;
+    }
+
+    .threshold-line {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 0;
+      border-top: 1px dashed var(--hairline-strong);
+      z-index: 4;
+      opacity: 0.65;
+    }
+    .threshold-line.low { border-top-color: var(--warning); opacity: 0.9; }
+
+    .tank-readout {
+      position: absolute;
+      inset: 0;
+      z-index: 5;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+
+    .tank-readout-pill {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 8px 14px;
+      background: rgba(0, 0, 0, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      border-radius: var(--r-xs);
+      color: #ffffff;
+    }
+
+    .tank-readout-pill strong {
+      font-family: var(--font-display);
+      font-size: 56px;
+      font-weight: 700;
+      line-height: 0.92;
+      letter-spacing: 1.4px;
+    }
+
+    .tank-readout-pill span {
+      margin-top: 6px;
+      font-size: 12px;
+      letter-spacing: 0.6px;
+      color: #d0d0d8;
+    }
+
+    .tank-liquid {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 0%;
+      background: var(--tank-fill);
+      transition: height 0.7s cubic-bezier(0.22, 1, 0.36, 1), background 0.25s ease;
+      z-index: 2;
+    }
+
+    .tank-liquid.low-water {
+      background: var(--tank-fill-low);
+    }
+
+    .tank-liquid.full-water {
+      background: var(--tank-fill);
+    }
+
+    /* Hide decorative waves & bubbles for austere SpaceX blueprint look */
+    .liquid-wave-svg,
+    .tank-bubbles {
+      display: none;
+    }
+
+    /* Tank Right Telemetry Column */
+    .tank-info {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      min-width: 0;
+    }
+
+    .tank-info h3 {
+      font-family: var(--font-display);
+      font-size: 28px;
+      font-weight: 700;
+      line-height: 1.05;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: var(--text-main);
+    }
+
+    .hero-tds-box {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 18px 20px;
+      border: 1px solid var(--hairline);
+      border-radius: var(--r-xs);
+      background: var(--bg-page);
+    }
+    .hero-tds-box.tds-bad {
+      border-color: var(--danger);
+      border-width: 2px;
+    }
+
+    .hero-tds-eyebrow {
+      display: block;
+      font-size: 11.5px;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .hero-tds-val {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      margin-top: 2px;
+    }
+
+    .hero-tds-val strong {
+      font-family: var(--font-display);
+      font-size: 46px;
+      font-weight: 700;
+      line-height: 0.95;
+      letter-spacing: 1px;
+    }
+
+    .hero-tds-val small {
+      font-family: var(--font-display);
+      font-size: 15px;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .hero-tds-badge {
+      padding: 6px 12px;
+      border: 1px solid var(--hairline);
+      border-radius: var(--r-pill);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      color: var(--text-main);
+    }
+
+    /* Flat linear TDS scale */
+    .tds-scale {
+      position: relative;
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      padding-top: 14px;
+      font-family: var(--font-display);
+      font-size: 11px;
+      letter-spacing: 0.8px;
+      color: var(--text-muted);
+    }
+    .tds-scale::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 4px;
+      height: 3px;
+      background: linear-gradient(90deg, var(--hairline-strong) 0%, var(--hairline-strong) 68%, var(--danger) 100%);
+    }
+    .tds-scale i {
+      position: absolute;
+      top: 0;
+      width: 3px;
+      height: 11px;
+      margin-left: -1.5px;
+      background: var(--text-main);
+      transition: left 0.4s ease;
+    }
+    .tds-scale i[hidden] { display: none; }
+
+    /* Pump Strip */
+    .pump-strip {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 16px 20px;
+      border: 1px solid var(--hairline);
+      border-radius: var(--r-xs);
+      background: var(--bg-page);
+    }
+    .pump-strip.running {
+      border-color: var(--hairline-strong);
+    }
+
+    .pump-badge {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      border: 1px solid var(--hairline);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+    .pump-badge.running {
+      border-color: var(--hairline-strong);
+      color: var(--text-main);
+      animation: spinLinear 3s linear infinite;
+    }
+    @keyframes spinLinear {
+      to { transform: rotate(360deg); }
+    }
+
+    .pump-strip-body {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .pump-strip-top strong {
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+    }
+
+    .pipe-track {
+      position: relative;
+      height: 2px;
+      width: 100%;
+      background: var(--hairline);
+      overflow: hidden;
+    }
+    .pipe-flow {
+      display: none;
+      position: absolute;
+      inset: 0;
+      background: repeating-linear-gradient(90deg, var(--text-main) 0 18px, transparent 18px 34px);
+      background-size: 34px 100%;
+      animation: pipeMove 0.7s linear infinite;
+    }
+    .pipe-track.active .pipe-flow {
+      display: block;
+    }
+    @keyframes pipeMove {
+      from { background-position: 0 0; }
+      to { background-position: 34px 0; }
+    }
+
+    /* Quick Action Dock (SpaceX Ghost Pills) */
+    .quick-dock {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .quick-pill {
+      min-height: 48px;
+      padding: 12px 16px;
+      border-radius: var(--r-pill);
+      border: 1px solid var(--hairline);
+      background: var(--bg-page);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+      font-weight: 700;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+    .quick-pill:hover:not(:disabled) {
+      border-color: var(--hairline-strong);
+      background: var(--primary);
+      color: var(--on-accent);
+    }
+    .quick-pill.active-mode,
+    .quick-pill.active-pump {
+      border-color: var(--hairline-strong);
+      background: var(--primary);
+      color: var(--on-accent);
+    }
+    .quick-pill.danger-pill {
+      border-color: var(--danger);
+      color: var(--danger);
+    }
+    .quick-pill.danger-pill:hover:not(:disabled) {
+      background: var(--danger);
+      color: #ffffff;
+      border-color: var(--danger);
+    }
+
+    /* ================= Wireframe Schematic (5-Step Flow) ================= */
+    .schematic {
+      list-style: none;
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 0;
+      border: 1px solid var(--hairline);
+      border-radius: var(--r-xs);
+      background: var(--bg-card);
+      overflow: hidden;
+    }
+
+    .schematic li {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 20px 10px;
+      border-right: 1px solid var(--hairline);
+      text-align: center;
+    }
+    .schematic li:last-child { border-right: none; }
+
+    .schematic svg.art {
+      width: 58px;
+      height: 58px;
+    }
+
+    .schematic .rays {
+      transform-origin: 74px 22px;
+      animation: spinLinear 24s linear infinite;
+    }
+    .schematic .impeller {
+      transform-origin: 38px 48px;
+      transition: opacity 0.2s ease;
+    }
+    body:not(.tab-hidden) #heroStage:has(.pump-strip.running) ~ .schematic .impeller,
+    #page-water:has(.pump-strip.running) .schematic .impeller {
+      animation: spinLinear 1.4s linear infinite;
+    }
+
+    .sch-name {
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .schematic b {
+      font-family: var(--font-display);
+      font-size: 14px;
+      letter-spacing: 0.6px;
+      color: var(--text-main);
+    }
+
+    /* ================= Info Rows ================= */
+    .info-rows.info-card {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0;
+      border: 1px solid var(--hairline);
+      border-radius: var(--r-xs);
+      background: var(--bg-card);
+      overflow: hidden;
+    }
+
+    .info-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 16px 20px;
+      border-right: 1px solid var(--hairline);
+    }
+    .info-row:last-child { border-right: none; }
+
+    .info-row span {
+      font-size: 11.5px;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .info-row b {
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--text-main);
+    }
+
+    /* ================= Simulator Panel ================= */
+    .sim-panel {
+      display: none;
+      flex-direction: column;
+      gap: 18px;
+      padding: 24px;
+      border: 1px solid var(--warning);
+      border-style: dashed;
+      border-radius: var(--r-xs);
+      background: var(--bg-card);
+    }
+    .sim-panel.open { display: flex; }
+
+    .sim-presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .sim-btn {
+      padding: 8px 14px;
+      border-radius: var(--r-pill);
+      border: 1px solid var(--hairline);
+      background: transparent;
+      color: var(--text-main);
+      font: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .sim-btn:hover {
+      border-color: var(--hairline-strong);
+      background: var(--primary);
+      color: var(--on-accent);
+    }
+
+    .sim-sliders {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .sim-slider-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .sim-slider-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+    .sim-slider-head b {
+      color: var(--text-main);
+    }
+
+    /* ================= Cards & Grids ================= */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .stats-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--hairline);
+      border-radius: var(--r-xs);
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .card-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 8px;
+    }
+
+    .card-label {
+      font-size: 11.5px;
+      font-weight: 600;
+      letter-spacing: 0.9px;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .icon-box {
+      width: 30px;
+      height: 30px;
+      border-radius: var(--r-xs);
+      border: 1px solid var(--hairline);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-main);
+      flex-shrink: 0;
+    }
+    .icon-box.cyan, .icon-box.green, .icon-box.amber {
+      background: transparent;
+      color: var(--text-main);
+      border-color: var(--hairline);
+    }
+
+    .kpi-val {
+      font-family: var(--font-display);
+      font-size: 44px;
+      font-weight: 700;
+      line-height: 1.0;
+      letter-spacing: 0.8px;
+      color: var(--text-main);
+    }
+    .kpi-val small {
+      font-size: 18px;
+      font-weight: 500;
+      color: var(--text-muted);
+      letter-spacing: 0.6px;
+    }
+
+    .kpi-sub {
+      margin-top: 8px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .track-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .track-labels {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-display);
+      font-size: 11px;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .bar-bg {
+      height: 3px;
+      background: var(--gauge-track);
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--primary);
+      transition: width 0.5s ease, background 0.2s ease;
+    }
+
+    /* ================= PAGE 2: CONTROL ================= */
+    .control-status-bar {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      border: 1px solid var(--hairline);
+      border-radius: var(--r-xs);
+      background: var(--bg-card);
+      overflow: hidden;
+    }
+
+    .ctrl-stat-item {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 18px 20px;
+      border-right: 1px solid var(--hairline);
+    }
+    .ctrl-stat-item:last-child { border-right: none; }
+
+    .ctrl-stat-label {
+      font-size: 11.5px;
+      letter-spacing: 0.7px;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .ctrl-stat-val {
+      font-family: var(--font-display);
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      color: var(--text-main);
+    }
+
+    .ctrl-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 16px 0;
+      border-top: 1px solid var(--hairline);
+    }
+    .ctrl-text h5 {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text-main);
+    }
+    .ctrl-text p {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    /* Flat Monochrome Switch */
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 46px;
+      height: 24px;
+      flex-shrink: 0;
+    }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute;
+      inset: 0;
+      cursor: pointer;
+      background: transparent;
+      border: 1px solid var(--hairline);
+      border-radius: var(--r-full);
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .slider::before {
+      content: "";
+      position: absolute;
+      width: 16px;
+      height: 16px;
+      left: 3px;
+      top: 3px;
+      border-radius: 50%;
+      background: var(--text-muted);
+      transition: transform 0.15s ease, background 0.15s ease;
+    }
+    .switch input:checked + .slider {
+      background: var(--primary);
+      border-color: var(--primary);
+    }
+    .switch input:checked + .slider::before {
+      transform: translateX(22px);
+      background: var(--on-accent);
+    }
+    .switch input:disabled + .slider {
+      opacity: 0.38;
+      cursor: not-allowed;
+    }
+
+    .btn-emergency {
+      width: 100%;
+      min-height: 48px;
+      margin-top: 8px;
+      padding: 12px 18px;
+      border-radius: var(--r-pill);
+      border: 1px solid var(--danger);
+      background: transparent;
+      color: var(--danger);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+    .btn-emergency:hover {
+      background: var(--danger);
+      color: #ffffff;
+    }
+
+    /* Threshold Presets & Sliders */
+    .preset-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 10px 0 14px;
+    }
+
+    .preset-pill {
+      padding: 7px 14px;
+      border-radius: var(--r-pill);
+      border: 1px solid var(--hairline);
+      background: transparent;
+      color: var(--text-main);
+      font: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+    }
+    .preset-pill:hover:not(:disabled) {
+      border-color: var(--hairline-strong);
+      background: var(--primary);
+      color: var(--on-accent);
+    }
+
+    .threshold-grid {
+      display: grid;
+      gap: 12px;
+    }
+
+    .threshold-box {
+      padding: 14px 16px;
+      border: 1px solid var(--hairline);
+      border-radius: var(--r-xs);
+      background: var(--bg-page);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .threshold-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+    }
+    .threshold-head b {
+      font-family: var(--font-display);
+      font-size: 20px;
+      color: var(--text-main);
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 2px;
+      background: var(--hairline);
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--bg-page);
+      border: 2px solid var(--text-main);
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--bg-page);
+      border: 2px solid var(--text-main);
+    }
+
+    .range-band-wrap {
+      margin-top: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .range-band-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+    .range-band-track {
+      position: relative;
+      height: 4px;
+      background: var(--gauge-track);
+      overflow: hidden;
+    }
+    .range-band-fill {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      background: var(--text-main);
+      transition: left 0.2s ease, width 0.2s ease;
+    }
+
+    /* ================= PAGE 3: STATS, GAUGES, CHART, LOGS ================= */
+    .stat-mini-card {
+      background: var(--bg-card);
+      border: 1px solid var(--hairline);
+      border-radius: var(--r-xs);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .stat-mini-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .stat-mini-label {
+      font-size: 11.5px;
+      letter-spacing: 0.7px;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+    .stat-mini-val {
+      font-family: var(--font-display);
+      font-size: 32px;
+      font-weight: 700;
+      line-height: 1.05;
+      color: var(--text-main);
+    }
+    .stat-mini-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* Diagnostics Card & Radial Gauges */
+    .diagnostics-card,
+    .chart-card {
+      background: var(--bg-card);
+      border: 1px solid var(--hairline);
+      border-radius: var(--r-xs);
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .gauge-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .gauge-item {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 16px;
+      border: 1px solid var(--hairline);
+      border-radius: var(--r-xs);
+      background: var(--bg-page);
+    }
+
+    .gauge-ring {
+      position: relative;
+      width: 68px;
+      height: 68px;
+      flex-shrink: 0;
+    }
+    .gauge-ring svg {
+      width: 68px;
+      height: 68px;
+      transform: rotate(-90deg);
+    }
+    .gauge-track {
+      fill: none;
+      stroke: var(--gauge-track);
+      stroke-width: 3;
+    }
+    .gauge-fill {
+      fill: none;
+      stroke: var(--primary);
+      stroke-width: 3;
+      stroke-linecap: butt;
+      stroke-dasharray: 175.9;
+      stroke-dashoffset: 175.9;
+      transition: stroke-dashoffset 0.55s ease, stroke 0.2s ease;
+    }
+    .gauge-center {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-display);
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .gauge-info strong {
+      display: block;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-main);
+    }
+    .gauge-info span {
+      display: block;
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .diag-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding: 12px 16px;
+      border: 1px solid var(--hairline);
+      border-radius: var(--r-xs);
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+    .diag-banner b {
+      font-family: var(--font-display);
+      font-size: 14px;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+      color: var(--text-main);
+    }
+
+    /* Chart */
+    .chart-tabs {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .chart-tab {
+      padding: 6px 14px;
+      border-radius: var(--r-pill);
+      border: 1px solid var(--hairline);
+      background: transparent;
+      color: var(--text-muted);
+      font: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .chart-tab.active {
+      border-color: var(--hairline-strong);
+      background: var(--primary);
+      color: var(--on-accent);
+    }
+
+    .chart-canvas-wrap {
+      position: relative;
+      width: 100%;
+      height: 210px;
+      touch-action: pan-y;
+    }
+    .chart-svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .chart-tooltip {
+      position: absolute;
+      top: 8px;
+      transform: translateX(-50%);
+      padding: 6px 10px;
+      border: 1px solid var(--hairline-strong);
+      background: var(--bg-page);
+      color: var(--text-main);
+      font-size: 11.5px;
+      white-space: nowrap;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.12s ease;
+    }
+    .chart-tooltip.show { opacity: 1; }
+    .chart-tooltip .tt-time {
+      font-family: var(--font-display);
+      letter-spacing: 0.8px;
+      color: var(--text-muted);
+      margin-bottom: 2px;
+    }
+
+    /* Event Logs */
+    .log-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .log-filter-btn {
+      height: 32px;
+      padding: 0 12px;
+      border-radius: var(--r-pill);
+      border: 1px solid var(--hairline);
+      background: transparent;
+      color: var(--text-muted);
+      font: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .log-filter-btn.active {
+      border-color: var(--hairline-strong);
+      background: var(--primary);
+      color: var(--on-accent);
+    }
+
+    .logs-box {
+      border: 1px solid var(--hairline);
+      border-radius: var(--r-xs);
+      background: var(--bg-card);
+      max-height: 320px;
+      overflow-y: auto;
+    }
+    .log-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--hairline);
+      font-size: 13px;
+    }
+    .log-row:last-child { border-bottom: none; }
+    .log-time {
+      font-family: var(--font-display);
+      font-size: 13px;
+      letter-spacing: 0.5px;
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    /* ================= Floating Toasts ================= */
+    .toast-container {
+      position: fixed;
+      right: 20px;
+      bottom: 24px;
+      z-index: 9500;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+    }
+    .toast {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 11px 16px;
+      border: 1px solid var(--hairline-strong);
+      border-radius: var(--r-xs);
+      background: var(--bg-page);
+      color: var(--text-main);
+      font-size: 13px;
+      font-weight: 600;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+    .toast.hide { opacity: 0; transform: translateY(6px); }
+    .toast-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--text-main);
+      flex-shrink: 0;
+    }
+    .toast.danger { border-color: var(--danger); color: var(--danger); }
+    .toast.danger .toast-dot { background: var(--danger); border-radius: 0; }
+    .toast.warning { border-color: var(--warning); color: var(--warning); }
+    .toast.warning .toast-dot { background: var(--warning); border-radius: 0; }
+
+    /* ================= Mobile Bottom Navigation ================= */
+    .mobile-bottom-nav {
+      display: none;
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 200;
+      background: var(--nav-glass);
+      border-top: 1px solid var(--hairline);
+      padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+    .mobile-nav-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      padding: 8px 6px;
+      border: 1px solid transparent;
+      border-radius: var(--r-xs);
+      background: transparent;
+      color: var(--text-muted);
+      font: inherit;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .mobile-nav-btn.active {
+      color: var(--text-main);
+      border-color: var(--hairline-strong);
+    }
+
+    /* ================= Responsive Breakpoints ================= */
+    @media (max-width: 980px) {
+      .top-shell-inner {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        padding: 10px 18px;
+      }
+      .top-shell-inner .page-tabs {
+        order: 3;
+        width: 100%;
+        justify-content: center;
+      }
+      .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .control-status-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .ctrl-stat-item:nth-child(2) { border-right: none; }
+      .ctrl-stat-item:nth-child(1), .ctrl-stat-item:nth-child(2) { border-bottom: 1px solid var(--hairline); }
+      .gauge-grid { grid-template-columns: 1fr; }
+      .hero-stage { gap: 28px; padding: 28px 24px; }
+    }
+
+    @media (max-width: 760px) {
+      .hero-stage {
+        grid-template-columns: 1fr;
+        justify-items: center;
+      }
+      .tank-info { width: 100%; }
+      .quick-dock { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .schematic { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .schematic li { border-bottom: 1px solid var(--hairline); }
+      .info-rows.info-card { grid-template-columns: 1fr; }
+      .info-row { border-right: none; border-bottom: 1px solid var(--hairline); }
+      .info-row:last-child { border-bottom: none; }
+      .sim-sliders { grid-template-columns: 1fr; }
+      .grid-2, .stats-3 { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 640px) {
+      body { padding-bottom: 78px; }
+      .top-shell-inner .page-tabs { display: none; }
+      .mobile-bottom-nav { display: grid; }
+      .brand-sub { display: none; }
+      .hero, .main { padding-left: 16px; padding-right: 16px; }
+      .grid-4 { grid-template-columns: 1fr; }
+      .control-status-bar { grid-template-columns: 1fr; }
+      .ctrl-stat-item { border-right: none; border-bottom: 1px solid var(--hairline); }
+      .ctrl-stat-item:last-child { border-bottom: none; }
+      .toast-container { left: 16px; right: 16px; bottom: 84px; }
+      .alert-banner { width: calc(100% - 24px); }
+    }
+
+    @media (max-width: 480px) {
+      .top-shell-inner { padding: 8px 12px; gap: 8px; flex-wrap: nowrap; }
+      .brand-title { font-size: 14px; letter-spacing: 1.4px; }
+      .nav-right { gap: 6px; min-width: 0; }
+      #mqttStatusText { display: none; }
+      .mqtt-pill { padding: 0 9px; }
+      .btn-pill:not(.btn-icon) { padding: 0 11px; font-size: 11px; }
+      .tank-scale { width: 64px; height: 240px; }
+      .tank-glass { width: 158px; height: 240px; }
+      .tank-readout-pill strong { font-size: 44px; }
+      .schematic { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation: none !important;
+        transition: none !important;
+      }
+    }
+
+    @media print {
+      .top-shell, .mobile-bottom-nav, .quick-dock, .log-actions, .sim-panel, .toast-container, .splash-overlay {
+        display: none !important;
+      }
+      body { background: #ffffff !important; color: #000000 !important; }
+      .page-view { display: block !important; }
+    }
+
+    /* === Natural Human-Crafted SpaceX Refinements === */
+    /* Pure black canvas — remove faint blueprint grid texture */
+    [data-theme="dark"] body::before {
+      display: none !important;
+      background: none !important;
+    }
+
+    /* Restore natural rounded tank & alive liquid waves/bubbles (calm SpaceX monochrome + water clarity) */
+    .tank-glass {
+      border-radius: 16px;
+      border: 1px solid var(--hairline-strong);
+      background: #060608;
+    }
+    [data-theme="light"] .tank-glass,
+    :root:not([data-theme="dark"]) .tank-glass {
+      background: #f4f6f9;
+    }
+
+    .tank-liquid {
+      background: linear-gradient(180deg, #3b9ad9 0%, #0d4f82 100%);
+    }
+    .tank-liquid.full-water {
+      background: linear-gradient(180deg, #4db4e8 0%, #0d629c 100%);
+    }
+    .tank-liquid.low-water {
+      background: repeating-linear-gradient(45deg, #d99b00 0 12px, #8c6200 12px 24px);
+    }
+
+    .liquid-wave-svg {
+      display: block;
+      position: absolute;
+      left: 0;
+      top: -12px;
+      width: 200%;
+      height: 16px;
+      animation: waveShift 6s linear infinite;
+    }
+    .liquid-wave-svg.back {
+      top: -14px;
+      opacity: 0.5;
+      animation: waveShift 9s linear infinite reverse;
+    }
+    @keyframes waveShift {
+      from { transform: translateX(0); }
+      to { transform: translateX(-50%); }
+    }
+
+    .tank-bubbles {
+      display: none;
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+    .tank-bubbles.active { display: block; }
+    .bubble {
+      position: absolute;
+      bottom: 8px;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.55);
+      animation: bubbleRise 2.8s ease-in infinite;
+    }
+    .bubble.b1 { left: 26%; animation-delay: 0s; }
+    .bubble.b2 { left: 54%; width: 4px; height: 4px; animation-delay: 0.9s; }
+    .bubble.b3 { left: 74%; width: 5px; height: 5px; animation-delay: 1.6s; }
+    @keyframes bubbleRise {
+      0% { transform: translateY(0); opacity: 0; }
+      20% { opacity: 0.7; }
+      100% { transform: translateY(-180px); opacity: 0; }
+    }
+
+    /* Keep original natural Thai casing & relaxed spacing — no over-tracked robotic ALL-CAPS everywhere */
+    .page-tab,
+    .quick-pill,
+    .btn-pill,
+    .card-label,
+    .ctrl-stat-label,
+    .stat-mini-label,
+    .info-row span,
+    .sch-name,
+    .hero-tds-eyebrow {
+      text-transform: none;
+      letter-spacing: 0.02em;
+    }
+
+    /* Keep SpaceX signature pure-black surfaces, clean 1px hairlines, ghost pills, crisp display numerals */
+    .hero-stage,
+    .card,
+    .diagnostics-card,
+    .chart-card,
+    .stat-mini-card,
+    .control-status-bar,
+    .schematic,
+    .info-rows.info-card,
+    .logs-box {
+      border-radius: 12px;
+      border-color: var(--hairline);
+    }
+
+    .tank-readout-pill {
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(0, 0, 0, 0.62);
+    }
+
+    /* Subtle natural TDS scale bar */
+    .tds-scale::before {
+      height: 5px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #e5e7eb 0%, #3b9ad9 40%, #f0c040 72%, #ff453a 100%);
+    }
+
+    /* Slightly softer schematic spacing so colorful SVG illustrations breathe */
+    .schematic li {
+      padding: 18px 10px;
+    }
+    .schematic svg.art {
+      width: 64px;
+      height: 64px;
+    }
+    .sec-head h3 {
+      font-family: var(--font-sans);
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      text-transform: none;
+    }
+    .tank-info h3 {
+      font-family: var(--font-sans);
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      text-transform: none;
+    }
+    .brand-title {
+      font-family: var(--font-display);
+      letter-spacing: 1.8px;
+      text-transform: uppercase;
+    }
+
+    /* =====================================================================
+       SOLARWATER IDENTITY: Deep Water + Sunlight
+       Original color palette + crisp, restrained layout discipline
+       One clear color per reading: Water (#38bdf8), TDS (#30d158), Solar/Batt (#ffc043)
+       ===================================================================== */
+    :root {
+      --primary: #0071e3;
+      --primary-soft: rgba(0, 113, 227, 0.12);
+      --cyan: #0284c7;
+      --cyan-soft: rgba(14, 165, 233, 0.14);
+      --sun: #d98200;
+      --sun-soft: rgba(255, 192, 67, 0.18);
+      --success: #16a34a;
+      --success-soft: rgba(22, 163, 74, 0.12);
+      --warning: #ea580c;
+      --warning-soft: rgba(249, 115, 22, 0.13);
+      --danger: #dc2626;
+      --danger-soft: rgba(220, 38, 38, 0.12);
+      --on-accent: #ffffff;
+
+      --bg-page: #eef4fb;
+      --bg-card: rgba(255, 255, 255, 0.90);
+      --bg-card-solid: #ffffff;
+      --bg-subtle: rgba(241, 245, 249, 0.94);
+      --nav-glass: rgba(255, 255, 255, 0.90);
+
+      --text-main: #0f172a;
+      --text-muted: #475569;
+      --hairline: rgba(15, 23, 42, 0.10);
+      --hairline-strong: rgba(2, 132, 199, 0.45);
+      --card-border: rgba(15, 23, 42, 0.08);
+
+      --tank-glass-bg: #eaf3fb;
+      --gauge-track: rgba(15, 23, 42, 0.10);
+      --chart-grid: rgba(15, 23, 42, 0.10);
+    }
+
+    [data-theme="dark"] {
+      --primary: #2997ff;
+      --primary-soft: rgba(41, 151, 255, 0.16);
+      --cyan: #38bdf8;
+      --cyan-soft: rgba(56, 189, 248, 0.15);
+      --sun: #ffc043;
+      --sun-soft: rgba(255, 192, 67, 0.14);
+      --success: #30d158;
+      --success-soft: rgba(48, 209, 88, 0.14);
+      --warning: #ff9f0a;
+      --warning-soft: rgba(255, 159, 10, 0.15);
+      --danger: #ff453a;
+      --danger-soft: rgba(255, 69, 58, 0.15);
+      --on-accent: #ffffff;
+
+      --bg-page: #05080f;
+      --bg-card: rgba(14, 22, 32, 0.86);
+      --bg-card-solid: #0f1722;
+      --bg-subtle: rgba(23, 34, 48, 0.86);
+      --nav-glass: rgba(6, 11, 19, 0.88);
+
+      --text-main: #f5f5f7;
+      --text-muted: #a6b4c4;
+      --hairline: rgba(255, 255, 255, 0.10);
+      --hairline-strong: rgba(56, 189, 248, 0.50);
+      --card-border: rgba(255, 255, 255, 0.09);
+
+      --tank-glass-bg: #07131e;
+      --gauge-track: rgba(255, 255, 255, 0.10);
+      --chart-grid: rgba(255, 255, 255, 0.09);
+    }
+
+    /* Ambient deep-water + sunlight sky backdrop (original character, calm & clean) */
+    body::before {
+      display: block !important;
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      background-image:
+        radial-gradient(circle at 12% 10%, rgba(56, 189, 248, 0.24) 0%, transparent 44%),
+        radial-gradient(circle at 88% 14%, rgba(255, 192, 67, 0.18) 0%, transparent 38%),
+        radial-gradient(circle at 50% 82%, rgba(22, 163, 74, 0.11) 0%, transparent 46%),
+        linear-gradient(180deg, #e8f1fb 0%, #f4f8fc 58%, #eef3f8 100%) !important;
+    }
+
+    [data-theme="dark"] body::before {
+      display: block !important;
+      background-image:
+        radial-gradient(circle at 14% 8%, rgba(14, 165, 233, 0.18) 0%, transparent 46%),
+        radial-gradient(circle at 88% 12%, rgba(255, 192, 67, 0.10) 0%, transparent 36%),
+        radial-gradient(circle at 50% 86%, rgba(16, 185, 129, 0.09) 0%, transparent 48%),
+        linear-gradient(180deg, #07111d 0%, #03070e 100%) !important;
+    }
+
+    /* Brand mark: signature SolarWater gradient drop */
+    .brand-icon {
+      border: none;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #38bdf8 0%, #0071e3 100%);
+      color: #ffffff;
+    }
+
+    .splash-overlay {
+      background: radial-gradient(circle at 50% 38%, #0f2947 0%, #071220 62%, #03070e 100%);
+    }
+    .splash-logo {
+      border: none;
+      border-radius: 20px;
+      background: linear-gradient(135deg, #38bdf8 0%, #0071e3 100%);
+    }
+    .splash-bar-fill {
+      background: linear-gradient(90deg, #38bdf8, #ffc043);
+    }
+
+    /* Clean ghost-pill navigation + active state in signature water blue */
+    .page-tab.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
+    }
+    .btn-pill {
+      border-color: var(--primary);
+      color: var(--text-main);
+    }
+    .btn-pill:hover {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
+    }
+    .btn-pill.ghost {
+      border-color: var(--hairline);
+      color: var(--text-muted);
+    }
+    .btn-pill.ghost:hover {
+      border-color: var(--hairline-strong);
+      color: var(--text-main);
+      background: var(--primary-soft);
+    }
+    .dot.connected {
+      background: var(--success);
+    }
+
+    /* Water page hero: subtle sunlight + deep water tint inside clean 1px frame */
+    #page-water .hero-stage {
+      background:
+        radial-gradient(circle at 92% 8%, var(--sun-soft), transparent 34%),
+        radial-gradient(circle at 14% 72%, var(--cyan-soft), transparent 42%),
+        var(--bg-card);
+      border-color: var(--card-border);
+    }
+    .hero-stage.aura-low {
+      border-color: var(--warning);
+    }
+    .hero-stage.aura-full {
+      border-color: rgba(48, 209, 88, 0.45);
+    }
+
+    .tank-glass {
+      border: 1.5px solid var(--hairline-strong);
+      background: var(--tank-glass-bg);
+    }
+    .tank-liquid {
+      background: linear-gradient(180deg, #38bdf8 0%, #0284c7 60%, #0b4f7a 100%);
+    }
+    .tank-liquid.full-water {
+      background: linear-gradient(180deg, #34d399 0%, #0ea5e9 55%, #0369a1 100%);
+    }
+    .tank-liquid.low-water {
+      background: repeating-linear-gradient(45deg, #f59e0b 0 12px, #b45309 12px 24px);
+    }
+    .scale-badge.high {
+      border-color: rgba(48, 209, 88, 0.45);
+      color: var(--success);
+    }
+    .scale-badge.low {
+      border-color: rgba(255, 159, 10, 0.45);
+      color: var(--warning);
+    }
+
+    /* Hero TDS & Pump strip identity accents */
+    .hero-tds-box {
+      background: var(--bg-subtle);
+      border-color: var(--card-border);
+    }
+    .hero-tds-box.tds-good {
+      border-color: rgba(48, 209, 88, 0.40);
+    }
+    .hero-tds-box.tds-ok {
+      border-color: rgba(56, 189, 248, 0.40);
+    }
+    .hero-tds-box.tds-bad {
+      border-color: var(--danger);
+    }
+    .pump-strip {
+      background: var(--bg-subtle);
+      border-color: var(--card-border);
+    }
+    .pump-strip.running {
+      border-color: rgba(48, 209, 88, 0.45);
+      background: var(--success-soft);
+    }
+    .pump-badge.running {
+      border-color: var(--success);
+      color: var(--success);
+    }
+    .pipe-track.active .pipe-flow {
+      background: repeating-linear-gradient(90deg, var(--cyan) 0 18px, transparent 18px 34px);
+      background-size: 34px 100%;
+    }
+
+    /* Quick dock: subtle color cues on active state */
+    .quick-pill {
+      background: var(--bg-card);
+      border-color: var(--hairline);
+    }
+    .quick-pill:hover:not(:disabled) {
+      border-color: var(--primary);
+      background: var(--primary);
+      color: #ffffff;
+    }
+    .quick-pill.active-mode {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+      color: var(--primary);
+    }
+    .quick-pill.active-pump {
+      border-color: var(--success);
+      background: var(--success-soft);
+      color: var(--success);
+    }
+
+    /* Schematic subtle top accents matching each stage */
+    .schematic li.n-sun .sch-name,
+    .schematic li.n-batt b { color: var(--sun); }
+    .schematic li.n-tank .sch-name { color: var(--cyan); }
+
+    /* Info row subtle left color identity (Water / TDS / Solar) */
+    #page-water .info-card .info-row:nth-child(1) { border-top: 2px solid var(--cyan); }
+    #page-water .info-card .info-row:nth-child(2) { border-top: 2px solid var(--success); }
+    #page-water .info-card .info-row:nth-child(3) { border-top: 2px solid var(--sun); }
+
+    /* Dashboard icon-box identity: one color per reading */
+    .icon-box.cyan {
+      color: var(--cyan);
+      background: var(--cyan-soft);
+      border-color: transparent;
+    }
+    .icon-box.green {
+      color: var(--success);
+      background: var(--success-soft);
+      border-color: transparent;
+    }
+    .icon-box.amber {
+      color: var(--sun);
+      background: var(--sun-soft);
+      border-color: transparent;
+    }
+
+    /* Control switch & sliders in signature water blue */
+    .switch input:checked + .slider {
+      background: var(--primary);
+      border-color: var(--primary);
+    }
+    .switch input:checked + .slider::before {
+      background: #ffffff;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      background: #ffffff;
+      border: 2px solid var(--primary);
+    }
+    input[type="range"]::-moz-range-thumb {
+      background: #ffffff;
+      border: 2px solid var(--primary);
+    }
+    .range-band-fill {
+      background: linear-gradient(90deg, var(--warning), var(--primary), var(--success));
+    }
+
+    /* Chart tabs, log filter, mobile nav active state */
+    .chart-tab.active,
+    .log-filter-btn.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
+    }
+    .mobile-nav-btn.active {
+      color: var(--primary);
+      border-color: var(--hairline-strong);
+      background: var(--primary-soft);
+    }
+    .sim-panel {
+      border-color: var(--sun);
+      background: var(--bg-card);
+    }
+    .threshold-head b {
+      color: var(--primary);
+    }
+
+    /* === Mobile Overflow & Visual Clarity Fixes === */
+    .top-shell,
+    .top-shell-inner {
+      max-width: 100%;
+    }
+
+    /* Solid mobile bottom nav so buttons underneath never bleed through */
+    .mobile-bottom-nav {
+      background: #060c16;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-top: 1px solid var(--hairline);
+    }
+    :root:not([data-theme="dark"]) .mobile-bottom-nav {
+      background: #ffffff;
+    }
+
+    /* Keep threshold dashed line cleanly behind tank readout pill */
+    .tank-readout {
+      z-index: 6;
+    }
+    .tank-readout-pill {
+      background: rgba(5, 11, 20, 0.86);
+    }
+
+    /* Fix top header overflowing horizontally on narrow phones (<= 520px) */
+    @media (max-width: 520px) {
+      .top-shell-inner {
+        padding: 8px 10px;
+        gap: 6px;
+        min-height: 52px;
+        flex-wrap: nowrap;
+      }
+      .brand-title {
+        display: none;
+      }
+      .brand-icon {
+        width: 32px;
+        height: 32px;
+        border-radius: 9px;
+      }
+      .nav-right {
+        gap: 5px;
+        flex: 1 1 auto;
+        min-width: 0;
+        justify-content: flex-end;
+        flex-wrap: nowrap;
+      }
+      #mqttStatusText {
+        display: none;
+      }
+      .mqtt-pill {
+        height: 32px;
+        padding: 0 9px;
+        flex-shrink: 0;
+      }
+      .btn-pill {
+        height: 32px;
+        padding: 0 10px;
+        font-size: 11px;
+        letter-spacing: 0.2px;
+        flex-shrink: 0;
+      }
+      .btn-icon {
+        width: 32px;
+        min-width: 32px;
+        height: 32px;
+        padding: 0;
+        flex-shrink: 0;
+      }
+      .hero {
+        padding: 16px 12px 8px;
+      }
+      .hero-stage {
+        padding: 22px 16px;
+        gap: 20px;
+      }
+      .tank-scale {
+        width: 58px;
+        height: 230px;
+      }
+      .tank-glass {
+        width: 156px;
+        height: 230px;
+      }
+      .tank-readout-pill strong {
+        font-size: 40px;
+      }
+    }
+
+    /* Extra small phones (<= 360px): compact icons & buttons even further */
+    @media (max-width: 360px) {
+      .top-shell-inner {
+        padding: 8px;
+        gap: 4px;
+      }
+      .brand-icon {
+        width: 28px;
+        height: 28px;
+      }
+      .nav-right {
+        gap: 4px;
+      }
+      .mqtt-pill {
+        height: 30px;
+        padding: 0 7px;
+      }
+      .btn-pill {
+        height: 30px;
+        padding: 0 8px;
+        font-size: 10.5px;
+      }
+      .btn-icon {
+        width: 30px;
+        min-width: 30px;
+        height: 30px;
+      }
+    }
+
+    /* Final polish: balanced light-mode tank pill & subtle custom scrollbars */
+    :root:not([data-theme="dark"]) .tank-readout-pill {
+      background: rgba(15, 23, 42, 0.78);
+      border-color: rgba(255, 255, 255, 0.25);
+    }
+    .logs-box::-webkit-scrollbar {
+      width: 6px;
+    }
+    .logs-box::-webkit-scrollbar-thumb {
+      background: var(--hairline);
+      border-radius: 999px;
+    }
+    .logs-box::-webkit-scrollbar-track {
+      background: transparent;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="splash-overlay" id="splashOverlay">
+    <div class="splash-logo">
+      <svg viewBox="0 0 24 24">
+        <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"></path>
+      </svg>
+    </div>
+    <div class="splash-title">SolarWater</div>
+    <div class="splash-sub">ระบบกรองน้ำโซลาร์เซลล์</div>
+    <div class="splash-bar"><div class="splash-bar-fill"></div></div>
+  </div>
+
+  <header class="top-shell">
+    <div class="top-shell-inner">
+      <a href="#" class="brand">
+        <span class="brand-icon">
+          <svg class="icon" style="width:16px;height:16px;" viewBox="0 0 24 24">
+            <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"></path>
+          </svg>
+        </span>
+        <span class="brand-text">
+          <span class="brand-title">SolarWater</span>
+          <span class="brand-sub">ระบบกรองน้ำโซลาร์เซลล์</span>
+        </span>
+      </a>
+
+      <div class="page-tabs" role="tablist" aria-label="เมนูหลัก">
+        <button class="page-tab active" data-page="water" onclick="switchPage('water')">
+          <svg class="icon" style="width:14px;height:14px;" viewBox="0 0 24 24">
+            <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"></path>
+          </svg>
+          ระดับน้ำ
+        </button>
+        <button class="page-tab" data-page="control" onclick="switchPage('control')">
+          <svg class="icon" style="width:14px;height:14px;" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+          ควบคุม
+        </button>
+        <button class="page-tab" data-page="dashboard" onclick="switchPage('dashboard')">
+          <svg class="icon" style="width:14px;height:14px;" viewBox="0 0 24 24">
+            <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+          </svg>
+          แดชบอร์ด &amp; ประวัติ
+        </button>
+      </div>
+
+      <div class="nav-right">
+        <div class="mqtt-pill" title="สถานะการเชื่อมต่อ">
+          <span class="dot error" id="mqttDot"></span>
+          <span id="mqttStatusText">Disconnect</span>
+        </div>
+        <button class="btn-pill" id="btnModeToggle" onclick="toggleDataSourceMode()">
+          เชื่อมต่อจริง
+        </button>
+        <button class="btn-pill btn-icon" id="btnReconnect" onclick="reconnectMQTT()" title="เชื่อมต่อใหม่">
+          <svg class="icon" style="width:14px;height:14px;" viewBox="0 0 24 24">
+            <polyline points="23 4 23 10 17 10"></polyline>
+            <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+          </svg>
+        </button>
+        <button class="btn-pill ghost" id="btnAuth" onclick="localStorage.getItem('aqua_cred') ? logout() : showLogin()">เข้าระบบ</button>
+        <button class="btn-pill btn-icon" onclick="toggleTheme()" id="btnThemeToggle" title="สลับโหมดมืด/สว่าง">
+          <svg class="icon" style="width:14px;height:14px;" viewBox="0 0 24 24" id="themeIcon">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div id="loginBox">
+    <form onsubmit="event.preventDefault(); saveLogin()">
+      <h2>SolarWater</h2>
+      <p>เข้าสู่ระบบเพื่อใช้งาน</p>
+      <input id="loginUser" placeholder="ชื่อผู้ใช้" autocomplete="username" required>
+      <input id="loginPass" type="password" placeholder="รหัสผ่าน" autocomplete="current-password" required>
+      <label style="display:flex;gap:8px;align-items:center;justify-content:flex-start;font-size:14px;"><input type="checkbox" style="width:18px;height:18px;padding:0;" onchange="document.getElementById('loginPass').type = this.checked ? 'text' : 'password'"> แสดงรหัสผ่าน</label>
+      <button class="btn-pill" id="loginBtn">เข้าสู่ระบบ</button>
+      <button type="button" class="btn-pill ghost" onclick="document.body.classList.remove('locked')">ยกเลิก</button>
+      <span id="loginMsg" role="alert"></span>
+    </form>
+  </div>
+
+  <!-- Active Alert Banner -->
+  <div class="alert-banner" id="alertBanner" role="alert">
+    <div class="alert-banner-left">
+      <svg class="icon" style="width:18px;height:18px;flex-shrink:0;" viewBox="0 0 24 24">
+        <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+        <line x1="12" y1="9" x2="12" y2="13"></line>
+        <line x1="12" y1="17" x2="12.01" y2="17"></line>
+      </svg>
+      <span id="alertBannerText">แจ้งเตือนระบบ</span>
+    </div>
+    <button class="btn-pill ghost" onclick="dismissAlertBanner()" style="padding: 6px 12px; font-size: 12px;">รับทราบ</button>
+  </div>
+
+  <div class="sim-warning" role="status">โหมดจำลอง: ปุ่มทั้งหมดรวมถึงหยุดฉุกเฉิน ไม่มีผลกับอุปกรณ์จริง</div>
+
+  <!-- PAGE 1: ระดับน้ำ -->
+  <div id="page-water" class="page-view active">
+  <!-- Hero Section: 50L Wireframe Blueprint Tank -->
+  <section class="hero reveal d1">
+    <div class="hero-stage" id="heroStage">
+      <!-- 3D Glass Tank + Side Scale -->
+      <div class="tank-assembly">
+        <div class="tank-scale">
+          <span class="scale-tick" style="bottom: 100%;"></span>
+          <span class="scale-badge high" id="tankScaleHighBadge">ตัด 80%</span>
+          <span class="scale-tick" style="bottom: 60%;"></span>
+          <span class="scale-badge low" id="tankScaleLowBadge">เปิด 40%</span>
+          <span class="scale-tick" style="bottom: 20%;"></span>
+        </div>
+
+        <div class="tank-glass">
+          <div class="threshold-line high" id="tankLineHigh"></div>
+          <div class="threshold-line low" id="tankLineLow"></div>
+
+          <div class="tank-readout" id="tankReadout">
+            <div class="tank-readout-pill">
+              <strong id="heroTankPct">--%</strong>
+              <span id="heroTankLiters">-- / 50.0 ลิตร</span>
+            </div>
+          </div>
+
+          <div class="tank-liquid" id="liquidTank" style="height: 0%;">
+            <svg class="liquid-wave-svg back" viewBox="0 0 600 40" preserveAspectRatio="none">
+              <path d="M0,22 C120,40 220,4 300,22 C420,40 520,4 600,22 L600,40 L0,40 Z" fill="rgba(255,255,255,0.22)"></path>
+            </svg>
+            <svg class="liquid-wave-svg" viewBox="0 0 600 40" preserveAspectRatio="none">
+              <path d="M0,20 C100,0 200,40 300,20 C400,0 500,40 600,20 L600,40 L0,40 Z" fill="rgba(255,255,255,0.34)"></path>
+            </svg>
+            <div class="tank-bubbles" id="tankBubbles">
+              <span class="bubble b1"></span>
+              <span class="bubble b2"></span>
+              <span class="bubble b3"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tank Stats & Subtle Pump Pill -->
+      <div class="tank-info">
+        <h3>ถังเก็บน้ำสะอาด 50 ลิตร</h3>
+
+        <div class="hero-tds-box" id="heroTdsBox">
+          <div>
+            <span class="hero-tds-eyebrow">คุณภาพน้ำ (TDS)</span>
+            <div class="hero-tds-val">
+              <strong id="labelTankTds">--</strong>
+              <small>ppm</small>
+            </div>
+          </div>
+          <span class="hero-tds-badge" id="labelTankTdsStatus">รอข้อมูล</span>
+          <div class="tds-scale" aria-hidden="true"><i id="tdsMarker" hidden></i><span>0</span><span>450 ppm</span></div>
+        </div>
+
+        <div class="pump-strip" id="pumpStrip">
+          <div class="pump-badge" id="pumpIconCircle">
+            <svg class="icon" viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+            </svg>
+          </div>
+          <div class="pump-strip-body">
+            <div class="pump-strip-top">
+              <strong id="labelPumpStateText" style="color: var(--text-muted);">ปั๊มหยุดทำงาน</strong>
+            </div>
+            <div class="pipe-track" id="pipeFlow">
+              <div class="pipe-flow"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Quick Action Dock (1-Tap Control on Page 1) -->
+    <div class="quick-dock" id="quickDock">
+      <button class="quick-pill" id="quickModeBtn" onclick="onToggleAutoMode(!appState.auto_mode)">
+        <svg class="icon" style="width:14px;height:14px;" viewBox="0 0 24 24"><polyline points="17 1 21 5 17 9"></polyline><path d="M3 11V9a4 4 0 0 1 4-4h14"></path><polyline points="7 23 3 19 7 15"></polyline><path d="M21 13v2a4 4 0 0 1-4 4H3"></path></svg>
+        <span id="quickModeLabel">โหมด: MANUAL</span>
+      </button>
+      <button class="quick-pill" id="quickPumpBtn" onclick="onToggleManualPump(!appState.manual_pump)">
+        <svg class="icon" style="width:14px;height:14px;" viewBox="0 0 24 24"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"></path><line x1="12" y1="2" x2="12" y2="12"></line></svg>
+        <span id="quickPumpLabel">เปิดปั๊ม</span>
+      </button>
+      <button class="quick-pill" onclick="switchPage('control')">
+        <svg class="icon" style="width:14px;height:14px;" viewBox="0 0 24 24"><line x1="4" y1="21" x2="4" y2="14"></line><line x1="12" y1="21" x2="12" y2="12"></line><line x1="20" y1="21" x2="20" y2="16"></line><line x1="1" y1="14" x2="7" y2="14"></line><line x1="9" y1="8" x2="15" y2="8"></line><line x1="17" y1="16" x2="23" y2="16"></line></svg>
+        ตั้งค่าเกณฑ์
+      </button>
+      <button class="quick-pill danger-pill" id="quickStopBtn" onclick="triggerEmergencyStop()">
+        <svg class="icon" style="width:14px;height:14px;" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><rect x="9" y="9" width="6" height="6"></rect></svg>
+        หยุดฉุกเฉิน
+      </button>
+    </div>
+
+    <ol class="schematic" aria-label="เส้นทางการทำงานของระบบ">
+      <li class="n-sun"><svg class="art" viewBox="0 0 96 96" aria-hidden="true"><g class="rays" fill="#ffc043"><rect x="72.5" y="3" width="3" height="7" rx="1.5" transform="rotate(0 74 22)"/><rect x="72.5" y="3" width="3" height="7" rx="1.5" transform="rotate(45 74 22)"/><rect x="72.5" y="3" width="3" height="7" rx="1.5" transform="rotate(90 74 22)"/><rect x="72.5" y="3" width="3" height="7" rx="1.5" transform="rotate(135 74 22)"/><rect x="72.5" y="3" width="3" height="7" rx="1.5" transform="rotate(180 74 22)"/><rect x="72.5" y="3" width="3" height="7" rx="1.5" transform="rotate(225 74 22)"/><rect x="72.5" y="3" width="3" height="7" rx="1.5" transform="rotate(270 74 22)"/><rect x="72.5" y="3" width="3" height="7" rx="1.5" transform="rotate(315 74 22)"/></g><circle cx="74" cy="22" r="9" fill="#ffc043"/><path d="M44 66h8v18h-8z" fill="#6b8791"/><path d="M28 84h40v5H28z" rx="2" fill="#6b8791"/><path d="M18 34h54l12 36H6z" fill="#1c5d99" stroke="#cfe8ef" stroke-width="3" stroke-linejoin="round"/><path d="M36 34l-6 36M54 34l6 36M14 46h62M10 58h70" stroke="#9fd0e8" stroke-width="1.5" fill="none"/></svg><span class="sch-name">แผงโซลาร์</span></li>
+      <li class="n-batt wire"><svg class="art" viewBox="0 0 96 96" aria-hidden="true"><rect x="24" y="12" width="14" height="9" rx="2" fill="#ffc043"/><rect x="58" y="12" width="14" height="9" rx="2" fill="#6b8791"/><rect x="14" y="20" width="68" height="68" rx="9" fill="#173d49" stroke="#9fbac1" stroke-width="3"/><rect id="artBatt" x="20" y="82" width="56" height="0" rx="4" fill="#ffc043"/><path d="M52 34L36 58h12l-4 18 17-26H49z" fill="#fff" stroke="#0b222b" stroke-width="2" stroke-linejoin="round"/></svg><span class="sch-name">แบตเตอรี่</span><b id="flowBattVal">-- V</b></li>
+      <li class="n-pump wire power"><svg class="art" viewBox="0 0 96 96" aria-hidden="true"><rect x="14" y="74" width="68" height="12" rx="3" fill="#6b8791"/><rect x="56" y="30" width="30" height="34" rx="6" fill="#2f6673"/><path d="M64 32v30M72 32v30M80 32v30" stroke="#7fb4bd" stroke-width="2"/><circle cx="38" cy="48" r="28" fill="#0e93a8" stroke="#bfeef4" stroke-width="3"/><circle cx="38" cy="48" r="18" fill="#073642"/><g class="impeller" fill="#8ee7f2"><path d="M38 48c-3-8 0-14 7-15 1 7-1 12-7 15z"/><path d="M38 48c8-3 14 0 15 7-7 1-12-1-15-7z"/><path d="M38 48c3 8 0 14-7 15-1-7 1-12 7-15z"/><path d="M38 48c-8 3-14 0-15-7 7-1 12 1 15 7z"/></g><circle cx="38" cy="48" r="4" fill="#fff"/></svg><span class="sch-name">ปั๊ม RO</span></li>
+      <li class="n-filter pipe"><svg class="art" viewBox="0 0 96 96" aria-hidden="true"><rect x="4" y="10" width="28" height="12" rx="3" fill="#2f6673"/><rect x="6" y="22" width="24" height="64" rx="10" fill="#8fbfc9" stroke="#cfe8ef" stroke-width="2.5"/><path d="M12 32v42" stroke="#fff" stroke-opacity=".55" stroke-width="3" stroke-linecap="round"/><rect x="34" y="10" width="28" height="12" rx="3" fill="#2f6673"/><rect x="36" y="22" width="24" height="64" rx="10" fill="#3bc9db" stroke="#cfe8ef" stroke-width="2.5"/><path d="M42 32v42" stroke="#fff" stroke-opacity=".55" stroke-width="3" stroke-linecap="round"/><rect x="64" y="10" width="28" height="12" rx="3" fill="#2f6673"/><rect x="66" y="22" width="24" height="64" rx="10" fill="#1098ad" stroke="#cfe8ef" stroke-width="2.5"/><path d="M72 32v42" stroke="#fff" stroke-opacity=".55" stroke-width="3" stroke-linecap="round"/></svg><span class="sch-name">ไส้กรอง</span></li>
+      <li class="n-tank pipe"><svg class="art" viewBox="0 0 96 96" aria-hidden="true"><clipPath id="artTankClip"><rect x="18" y="16" width="60" height="70" rx="12"/></clipPath><rect x="36" y="6" width="24" height="10" rx="3" fill="#6b8791"/><rect x="18" y="16" width="60" height="70" rx="12" fill="#112e38"/><rect id="artTank" clip-path="url(#artTankClip)" x="18" y="86" width="60" height="0" fill="#22b8cf"/><rect x="18" y="16" width="60" height="70" rx="12" fill="none" stroke="#cfe8ef" stroke-width="3"/><path d="M62 34h12M66 48h8M62 62h12" stroke="#cfe8ef" stroke-width="2"/></svg><span class="sch-name">ถังน้ำ</span></li>
+    </ol>
+
+    <!-- Water Status Details -->
+    <div class="info-rows info-card" id="infoRowsCard">
+      <div class="info-row">
+        <span>สถานะระดับน้ำ</span>
+        <b id="labelTankStatus">รอข้อมูลจาก ESP32...</b>
+      </div>
+      <div class="info-row">
+        <span>ระยะห่างผิวน้ำ (AJ-SR04M)</span>
+        <b id="labelTankDist">-- cm</b>
+      </div>
+      <div class="info-row">
+        <span>อัปเดตล่าสุด</span>
+        <b id="labelLastUpdate">--:--:--</b>
+      </div>
+    </div>
+
+  </section>
+
+  <!-- Simulator Control Panel (Shown only in Simulator Mode on Page 1) -->
+  <div class="main" style="padding-top: 8px; padding-bottom: 24px;">
+    <section class="sim-panel" id="simPanel">
+      <div class="sec-head" style="margin-bottom: 0;">
+        <div>
+          <h3>โหมดจำลอง (Simulator)</h3>
+          <p>ทดสอบการทำงานของถังน้ำ 50 ลิตร ปั๊ม AUTO/MANUAL และกราฟโดยไม่ต้องต่อบอร์ด</p>
+        </div>
+      </div>
+
+      <div class="sim-presets">
+        <button class="sim-btn" onclick="applySimPreset('normal')">ปกติ (55%)</button>
+        <button class="sim-btn" onclick="applySimPreset('low')">น้ำต่ำ ≤40% (เปิดปั๊ม)</button>
+        <button class="sim-btn" onclick="applySimPreset('full')">น้ำเต็ม ≥80% (ตัดปั๊ม)</button>
+        <button class="sim-btn" onclick="applySimPreset('alert')">TDS สูง / แบตต่ำ</button>
+      </div>
+
+      <div class="sim-sliders">
+        <div class="sim-slider-group">
+          <div class="sim-slider-head"><span>ระดับน้ำในถัง</span><b id="simValWater">55%</b></div>
+          <input type="range" id="simRangeWater" min="0" max="100" value="55" oninput="onSimSlider('water', this.value)">
+        </div>
+        <div class="sim-slider-group">
+          <div class="sim-slider-head"><span>คุณภาพน้ำ (TDS)</span><b id="simValTds">28 ppm</b></div>
+          <input type="range" id="simRangeTds" min="5" max="600" value="28" oninput="onSimSlider('tds', this.value)">
+        </div>
+        <div class="sim-slider-group">
+          <div class="sim-slider-head"><span>แรงดันแบตเตอรี่</span><b id="simValVolt">24.20 V</b></div>
+          <input type="range" id="simRangeVolt" min="20.5" max="25.2" step="0.1" value="24.2" oninput="onSimSlider('volt', this.value)">
+        </div>
+      </div>
+    </section>
+  </div>
+  </div><!-- /#page-water -->
+
+  <!-- PAGE 2: ควบคุม -->
+  <div id="page-control" class="page-view">
+    <main class="main">
+      <div class="sec-head" style="margin-bottom: -10px;">
+        <div>
+          <h3>ควบคุมการทำงานของระบบ</h3>
+          <p>สลับโหมด AUTO / MANUAL และสั่งเปิด-ปิดปั๊มน้ำ RO</p>
+        </div>
+      </div>
+
+      <!-- Live Pump & Water Status Summary -->
+      <section class="control-status-bar">
+        <div class="ctrl-stat-item">
+          <span class="ctrl-stat-label">ระดับน้ำในถังปัจจุบัน</span>
+          <span class="ctrl-stat-val" id="ctrlWaterSummary">--% (-- / 50.0 ลิตร)</span>
+        </div>
+        <div class="ctrl-stat-item">
+          <span class="ctrl-stat-label">สถานะปั๊มน้ำ RO</span>
+          <span class="ctrl-stat-val" id="ctrlPumpSummary" style="color: var(--text-muted);">ปั๊มหยุดทำงาน</span>
+        </div>
+        <div class="ctrl-stat-item">
+          <span class="ctrl-stat-label">โหมดควบคุมปัจจุบัน</span>
+          <span class="ctrl-stat-val" id="ctrlModeSummary">MANUAL</span>
+        </div>
+        <div class="ctrl-stat-item">
+          <span class="ctrl-stat-label">เวลาปั๊มทำงานรอบนี้</span>
+          <span class="ctrl-stat-val" id="ctrlPumpTimer">00:00</span>
+        </div>
+      </section>
+
+      <!-- Pump Control & Threshold Config (2-Column Grid) -->
+      <section class="grid-2 reveal d4">
+        <div class="card">
+          <div>
+            <div class="card-top" style="margin-bottom: 8px;">
+              <div>
+                <h4 style="font-size: 17px; font-weight: 600;">ควบคุมปั๊มน้ำ RO</h4>
+                <p style="font-size: 12.5px; color: var(--text-muted); margin-top: 2px;">เลือกการทำงานอัตโนมัติหรือสั่งรีเลย์ด้วยตนเอง</p>
+              </div>
+              <div class="icon-box cyan">
+                <svg class="icon" viewBox="0 0 24 24">
+                  <circle cx="12" cy="12" r="3"></circle>
+                  <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                </svg>
+              </div>
+            </div>
+
+            <div class="ctrl-row">
+              <div class="ctrl-text">
+                <h5>โหมดทำงานอัตโนมัติ</h5>
+                <p id="ctrlAutoDesc">เปิดปั๊มอัตโนมัติเมื่อน้ำ ≤40% และตัดปั๊มเมื่อน้ำ ≥80%</p>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="switchAutoMode" onchange="onToggleAutoMode(this.checked)">
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="ctrl-row">
+              <div class="ctrl-text">
+                <h5>สั่งเปิด-ปิดปั๊มด้วยตนเอง (MANUAL)</h5>
+                <p>ใช้งานได้เมื่อปิดโหมด AUTO เพื่อสั่งงานรีเลย์โดยตรง</p>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="switchManualPump" onchange="onToggleManualPump(this.checked)">
+                <span class="slider"></span>
+              </label>
+            </div>
+          </div>
+
+          <button class="btn-emergency" id="btnEmergencyStop" onclick="triggerEmergencyStop()">
+            <svg class="icon" style="width:16px;height:16px;" viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="10"></circle>
+              <rect x="9" y="9" width="6" height="6"></rect>
+            </svg>
+            หยุดปั๊มฉุกเฉินทันที (Emergency Stop)
+          </button>
+        </div>
+
+        <div class="card">
+          <div>
+            <div class="card-top" style="margin-bottom: 8px;">
+              <div>
+                <h4 style="font-size: 17px; font-weight: 600;">ตั้งค่าเกณฑ์ตัด-ต่อปั๊มอัตโนมัติ</h4>
+                <p style="font-size: 12.5px; color: var(--text-muted); margin-top: 2px;">ปรับระดับน้ำที่ต้องการให้เปิดและตัดปั๊มในโหมด AUTO</p>
+              </div>
+              <div class="icon-box amber">
+                <svg class="icon" viewBox="0 0 24 24">
+                  <line x1="4" y1="21" x2="4" y2="14"></line>
+                  <line x1="4" y1="10" x2="4" y2="3"></line>
+                  <line x1="12" y1="21" x2="12" y2="12"></line>
+                  <line x1="12" y1="8" x2="12" y2="3"></line>
+                  <line x1="20" y1="21" x2="20" y2="16"></line>
+                  <line x1="20" y1="12" x2="20" y2="3"></line>
+                  <line x1="1" y1="14" x2="7" y2="14"></line>
+                  <line x1="9" y1="8" x2="15" y2="8"></line>
+                  <line x1="17" y1="16" x2="23" y2="16"></line>
+                </svg>
+              </div>
+            </div>
+
+            <div class="preset-pills">
+              <button class="preset-pill" onclick="applyThresholdPreset(30, 75, 'ประหยัดพลังงาน')">ประหยัด (30% / 75%)</button>
+              <button class="preset-pill" onclick="applyThresholdPreset(40, 80, 'มาตรฐาน')">มาตรฐาน (40% / 80%)</button>
+              <button class="preset-pill" onclick="applyThresholdPreset(50, 90, 'สำรองน้ำเต็ม')">สำรองเต็ม (50% / 90%)</button>
+            </div>
+
+            <div class="threshold-grid">
+              <div class="threshold-box">
+                <div class="threshold-head">
+                  <span>เปิดปั๊มเมื่อน้ำต่ำกว่า</span>
+                  <b id="valAutoOnPct">40%</b>
+                </div>
+                <input type="range" id="rangeAutoOn" min="10" max="60" value="40" oninput="onThresholdChange('on', this.value)" onchange="onThresholdChange('on', this.value, true)">
+              </div>
+              <div class="threshold-box">
+                <div class="threshold-head">
+                  <span>ตัดปั๊มเมื่อน้ำถึง</span>
+                  <b id="valAutoOffPct">80%</b>
+                </div>
+                <input type="range" id="rangeAutoOff" min="60" max="95" value="80" oninput="onThresholdChange('off', this.value)" onchange="onThresholdChange('off', this.value, true)">
+              </div>
+            </div>
+
+            <div class="range-band-wrap">
+              <div class="range-band-labels">
+                <span>0%</span>
+                <span id="rangeBandLabel">ช่วงทำงาน AUTO: เปิด ≤40% — ตัด ≥80%</span>
+                <span>100%</span>
+              </div>
+              <div class="range-band-track">
+                <div class="range-band-fill" id="rangeBandFill" style="left: 40%; width: 40%;"></div>
+              </div>
+            </div>
+          </div>
+
+          <button class="btn-pill ghost" onclick="resetThresholds()" style="width:100%; justify-content:center; margin-top:16px; padding:10px 14px; font-size:12.5px;">
+            รีเซ็ตค่าเริ่มต้น (เปิด 40% / ตัด 80%)
+          </button>
+        </div>
+      </section>
+    </main>
+  </div><!-- /#page-control -->
+
+  <!-- PAGE 3: แดชบอร์ด & ประวัติ -->
+  <div id="page-dashboard" class="page-view">
+    <main class="main">
+
+    <!-- 4 KPI Cards -->
+    <section class="reveal d2">
+      <div class="sec-head">
+        <div>
+          <h3>ค่าตรวจวัดแบบเรียลไทม์</h3>
+          <p>ข้อมูลสดจากบอร์ด ESP32</p>
+        </div>
+      </div>
+
+      <div class="grid-4">
+        <!-- Water Level -->
+        <div class="card">
+          <div>
+            <div class="card-top">
+              <span class="card-label">ระดับน้ำในถัง</span>
+              <div class="icon-box cyan">
+                <svg class="icon" viewBox="0 0 24 24">
+                  <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"></path>
+                </svg>
+              </div>
+            </div>
+            <div class="kpi-val" id="valWaterPct">-- <small>%</small></div>
+            <div class="kpi-sub" id="statusWaterLevel">… รอข้อมูลเซนเซอร์</div>
+          </div>
+          <div class="track-wrap">
+            <div class="track-labels"><span id="kpiTrackOn">เปิด ≤40%</span><span id="kpiTrackOff">ตัด ≥80%</span></div>
+            <div class="bar-bg"><div class="bar-fill" id="fillWaterBar" style="background: var(--primary);"></div></div>
+          </div>
+        </div>
+
+        <!-- TDS -->
+        <div class="card">
+          <div>
+            <div class="card-top">
+              <span class="card-label">คุณภาพน้ำ (TDS)</span>
+              <div class="icon-box green">
+                <svg class="icon" viewBox="0 0 24 24">
+                  <path d="M9 3h6"></path>
+                  <path d="M10 3v6l-4.5 7.5A2 2 0 0 0 7.2 19.5h9.6a2 2 0 0 0 1.7-3L14 9V3"></path>
+                </svg>
+              </div>
+            </div>
+            <div class="kpi-val" id="valTdsOut">-- <small>ppm</small></div>
+            <div class="kpi-sub" id="statusTdsOut">… รอข้อมูลเซนเซอร์</div>
+          </div>
+          <div class="track-wrap">
+            <div class="track-labels"><span>เกณฑ์ (&lt;450)</span><span id="valTdsPercent">0%</span></div>
+            <div class="bar-bg"><div class="bar-fill" id="fillTdsBar" style="background: var(--success);"></div></div>
+          </div>
+        </div>
+
+        <!-- Battery 24V -->
+        <div class="card">
+          <div>
+            <div class="card-top">
+              <span class="card-label">แบตเตอรี่ (6S)</span>
+              <div class="icon-box amber">
+                <svg class="icon" viewBox="0 0 24 24">
+                  <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+                </svg>
+              </div>
+            </div>
+            <div class="kpi-val" id="valBatteryVolt">-- <small>V</small></div>
+            <div class="kpi-sub" id="statusBatteryState">… รอข้อมูลแรงดันไฟ</div>
+          </div>
+          <div class="track-wrap">
+            <div class="track-labels"><span>ตัด 21.0V</span><span>เต็ม 25.2V</span></div>
+            <div class="bar-bg"><div class="bar-fill" id="fillBatteryBar" style="background: var(--success);"></div></div>
+          </div>
+        </div>
+
+        <!-- Connection -->
+        <div class="card">
+          <div>
+            <div class="card-top">
+              <span class="card-label">สถานะ ESP32</span>
+              <div class="icon-box">
+                <svg class="icon" viewBox="0 0 24 24">
+                  <path d="M5 12.55a11 11 0 0 1 14.08 0"></path>
+                  <path d="M1.42 9a16 16 0 0 1 21.16 0"></path>
+                  <path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path>
+                  <line x1="12" y1="20" x2="12.01" y2="20"></line>
+                </svg>
+              </div>
+            </div>
+            <div class="kpi-val" id="valConnState" style="font-size: 20px;">กำลังเชื่อมต่อ...</div>
+            <div class="kpi-sub" id="statusConnSub">… รอรับข้อมูลจากบอร์ด</div>
+          </div>
+          <div class="track-wrap">
+            <div class="track-labels"><span>WSS 443</span><span>mqtt.pichyy.qzz.io</span></div>
+            <div class="bar-bg"><div class="bar-fill" id="fillConnBar" style="width: 35%; background: var(--warning);"></div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Daily Summary Stats -->
+    <section class="stats-3 reveal d2">
+      <div class="stat-mini-card">
+        <div class="stat-mini-top">
+          <span class="stat-mini-label">น้ำที่กรองได้สะสมวันนี้</span>
+          <div class="icon-box cyan">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"></path></svg>
+          </div>
+        </div>
+        <strong class="stat-mini-val" id="statTotalLiters">0.0 ลิตร</strong>
+        <span class="stat-mini-sub">คำนวณจากปริมาตรน้ำที่เพิ่มขึ้น</span>
+      </div>
+      <div class="stat-mini-card">
+        <div class="stat-mini-top">
+          <span class="stat-mini-label">เวลาปั๊มทำงานรวมวันนี้</span>
+          <div class="icon-box">
+            <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+          </div>
+        </div>
+        <strong class="stat-mini-val" id="statTotalRuntime">00:00</strong>
+        <span class="stat-mini-sub">บันทึกต่อเนื่องระหว่างเปิดหน้าเว็บ</span>
+      </div>
+      <div class="stat-mini-card">
+        <div class="stat-mini-top">
+          <span class="stat-mini-label">คุณภาพน้ำ TDS เฉลี่ย</span>
+          <div class="icon-box green">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M9 3h6"></path><path d="M10 3v6l-4.5 7.5A2 2 0 0 0 7.2 19.5h9.6a2 2 0 0 0 1.7-3L14 9V3"></path></svg>
+          </div>
+        </div>
+        <strong class="stat-mini-val" id="statAvgTds">-- ppm</strong>
+        <span class="stat-mini-sub">จากประวัติแนวโน้มล่าสุด</span>
+      </div>
+    </section>
+
+    <!-- Smart System Diagnostics & Glowing Radial Gauges -->
+    <section class="diagnostics-card reveal d3">
+      <div class="sec-head" style="margin-bottom: 0;">
+        <div>
+          <h3>สรุปสถานะระบบ</h3>
+        </div>
+      </div>
+
+      <div class="gauge-grid">
+        <div class="gauge-item">
+          <div class="gauge-ring">
+            <svg viewBox="0 0 68 68">
+              <circle class="gauge-track" cx="34" cy="34" r="28"></circle>
+              <circle class="gauge-fill" id="gaugePurityArc" cx="34" cy="34" r="28" stroke="var(--success)"></circle>
+            </svg>
+            <div class="gauge-center" id="gaugePurityVal">--%</div>
+          </div>
+          <div class="gauge-info">
+            <strong>ความบริสุทธิ์น้ำ</strong>
+            <span id="gaugePuritySub">รอข้อมูล TDS</span>
+          </div>
+        </div>
+
+        <div class="gauge-item">
+          <div class="gauge-ring">
+            <svg viewBox="0 0 68 68">
+              <circle class="gauge-track" cx="34" cy="34" r="28"></circle>
+              <circle class="gauge-fill" id="gaugeFilterArc" cx="34" cy="34" r="28" stroke="var(--cyan)"></circle>
+            </svg>
+            <div class="gauge-center" id="gaugeFilterVal">--%</div>
+          </div>
+          <div class="gauge-info">
+            <strong>สุขภาพไส้กรอง (ประมาณการ)</strong>
+            <span id="gaugeFilterSub">ประเมินจากค่า TDS</span>
+          </div>
+        </div>
+
+        <div class="gauge-item">
+          <div class="gauge-ring">
+            <svg viewBox="0 0 68 68">
+              <circle class="gauge-track" cx="34" cy="34" r="28"></circle>
+              <circle class="gauge-fill" id="gaugeBattArc" cx="34" cy="34" r="28" stroke="var(--warning)"></circle>
+            </svg>
+            <div class="gauge-center" id="gaugeBattVal">--%</div>
+          </div>
+          <div class="gauge-info">
+            <strong>พลังงานแบตเตอรี่</strong>
+            <span id="gaugeBattSub">รอข้อมูลแรงดัน</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="diag-banner">
+        <span id="diagSummaryText">ระบบกำลังรอรับข้อมูล Telemetry เพื่อวิเคราะห์สถานะการทำงาน...</span>
+        <b id="diagRuntimeEst">สำรองไฟ: -- ชม.</b>
+      </div>
+    </section>
+
+    <!-- Minimalist Real-time Trend Chart -->
+    <section class="chart-card reveal d3">
+      <div class="sec-head" style="margin-bottom: 0;">
+        <div>
+          <h3>แนวโน้มข้อมูลแบบ Real-time</h3>
+          <p id="chartSubtitle">บันทึกค่าล่าสุดสูงสุด 30 จุดระหว่างเปิดหน้าเว็บ</p>
+        </div>
+        <div class="chart-tabs">
+          <button class="chart-tab active" onclick="setChartMetric('water', this)">ระดับน้ำ (%)</button>
+          <button class="chart-tab" onclick="setChartMetric('tds', this)">TDS (ppm)</button>
+          <button class="chart-tab" onclick="setChartMetric('volt', this)">แบตเตอรี่ (V)</button>
+        </div>
+      </div>
+      <div class="chart-canvas-wrap" onmousemove="onChartPointerMove(event)" ontouchmove="onChartPointerMove(event)" onmouseleave="onChartPointerLeave()" ontouchend="onChartPointerLeave()">
+        <div class="chart-tooltip" id="chartTooltip"></div>
+        <svg class="chart-svg" id="trendSvg" viewBox="0 0 800 180" preserveAspectRatio="none"></svg>
+      </div>
+    </section>
+
+    <!-- Event Logs -->
+    <section class="reveal d5">
+      <div class="sec-head">
+        <div>
+          <h3>บันทึกเหตุการณ์และการรับ-ส่งข้อมูล</h3>
+          <p>ประวัติการเชื่อมต่อและสถานะการทำงานล่าสุดจากบอร์ด</p>
+        </div>
+        <div class="log-actions">
+          <button class="log-filter-btn active" onclick="setLogFilter('all', this)">ทั้งหมด</button>
+          <button class="log-filter-btn" onclick="setLogFilter('success', this)">เปิดปั๊ม/สำเร็จ</button>
+          <button class="log-filter-btn" onclick="setLogFilter('alert', this)">แจ้งเตือน</button>
+          <button class="btn-pill" onclick="exportHistoryCSV()" style="font-size: 12px; padding: 6px 12px;">ดาวน์โหลด CSV</button>
+          <button class="btn-pill ghost" onclick="window.print()" style="font-size: 12px; padding: 6px 12px;">พิมพ์รายงาน</button>
+          <button class="btn-pill ghost" onclick="clearEventLogs()" style="font-size: 12px;">ล้างประวัติ</button>
+        </div>
+      </div>
+      <div class="logs-box" id="eventLogsList"></div>
+    </section>
+
+    </main>
+  </div><!-- /#page-dashboard -->
+
+  <!-- Floating Toasts -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <!-- Mobile Bottom App Tab Bar (Shown on <= 640px) -->
+  <nav class="mobile-bottom-nav" aria-label="เมนูมือถือ">
+    <button class="mobile-nav-btn active" data-page="water" onclick="switchPage('water')">
+      <svg class="icon" style="width:18px;height:18px;" viewBox="0 0 24 24"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"></path></svg>
+      <span>ระดับน้ำ</span>
+    </button>
+    <button class="mobile-nav-btn" data-page="control" onclick="switchPage('control')">
+      <svg class="icon" style="width:18px;height:18px;" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+      <span>ควบคุม</span>
+    </button>
+    <button class="mobile-nav-btn" data-page="dashboard" onclick="switchPage('dashboard')">
+      <svg class="icon" style="width:18px;height:18px;" viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
+      <span>แดชบอร์ด</span>
+    </button>
+  </nav>
+
+  <script>
+    const MQTT_CONFIG = {
+      endpoint: 'wss://mqtt.pichyy.qzz.io/mqtt',
+      options: {
+        port: 443,
+        clientId: 'aqua_web_' + Math.random().toString(16).slice(2, 10),
+        keepalive: 60,
+        reconnectPeriod: 5000
+      },
+      topicTelemetry: 'lbtech/67219090004/telemetry',
+      topicControl: 'project/67219090004/control'
+    };
+
+    const appState = {
+      theme: 'dark',
+      mode: 'mqtt', // 'mqtt' | 'sim'
+      simTimer: null,
+      mqttClient: null,
+      mqttConnected: false,
+      hasData: false,
+      isStale: false,
+      lastControlSentAt: 0,
+      tds_out: 0,
+      water_level_clean: 0,
+      liters: 0,
+      dist: 0,
+      battery_voltage: 0,
+      pump_status: false,
+      auto_mode: false,
+      manual_pump: false,
+      lastUpdate: null,
+      chartMetric: 'water',
+      history: [],
+      auto_on_pct: 40,
+      auto_off_pct: 80,
+      alertDismissedKey: '',
+      pumpSessionSec: 0,
+      dailyLiters: 0,
+      dailyRuntimeSec: 0,
+      lastTrackedLiters: null,
+      logFilter: 'all'
+    };
+
+    function connectMQTT() {
+      if (typeof mqtt === 'undefined') {
+        setConnUI('error', 'No Internet', 'ไม่พบไลบรารี MQTT', '✖ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่', 100, 'var(--danger)');
+        addLog('โหลดไลบรารี mqtt.min.js ไม่สำเร็จ (ตรวจสอบการเชื่อมต่ออินเทอร์เน็ต)', 'danger');
+        return;
+      }
+
+      if (appState.mqttClient) {
+        try { appState.mqttClient.end(true); } catch (_) {}
+      }
+
+      setConnUI('error', 'Disconnect', 'กำลังเชื่อมต่อ...', '… กำลังเชื่อมต่อไปยัง Broker', 35, 'var(--warning)');
+      addLog(`กำลังเชื่อมต่อ MQTT Broker: ${MQTT_CONFIG.endpoint}`, 'info');
+
+      const cred = JSON.parse(localStorage.getItem('aqua_cred') || 'null');
+      if (!cred) { setConnUI('error', 'ยังไม่เข้าระบบ', 'ยังไม่เข้าระบบ', '… กดปุ่มเข้าระบบเพื่อเชื่อมต่อ', 0, 'var(--warning)'); return; }
+      appState.mqttClient = mqtt.connect(MQTT_CONFIG.endpoint, { ...MQTT_CONFIG.options, ...cred });
+
+      appState.mqttClient.on('connect', () => {
+        appState.mqttConnected = true;
+        document.body.classList.remove('locked');
+        appState.isStale = false;
+        setConnUI('error', 'Disconnect', 'รอข้อมูลบอร์ด', '… เชื่อมต่อเซิร์ฟเวอร์แล้ว · รอบอร์ดส่งข้อมูล', 60, 'var(--warning)');
+        addLog('เชื่อมต่อ Secure WebSocket Broker สำเร็จ (Port 443)', 'success');
+
+        appState.mqttClient.subscribe(MQTT_CONFIG.topicTelemetry, (err) => {
+          if (!err) addLog(`Subscribed: ${MQTT_CONFIG.topicTelemetry}`, 'info');
+          else addLog(`Subscribe ผิดพลาด: ${err.message}`, 'danger');
+        });
+      });
+
+      appState.mqttClient.on('message', (topic, message) => {
+        if (topic !== MQTT_CONFIG.topicTelemetry) return;
+        try {
+          const data = JSON.parse(message.toString());
+          const prevPump = appState.pump_status;
+          const prevAuto = appState.auto_mode;
+          const controlLocked = (Date.now() - appState.lastControlSentAt) < 3000;
+
+          appState.hasData = true;
+          appState.isStale = false;
+          appState.lastUpdate = new Date();
+
+          if (data.tds_out !== undefined) appState.tds_out = Number(data.tds_out);
+          if (data.water_level_clean !== undefined) appState.water_level_clean = Number(data.water_level_clean);
+          if (data.liters !== undefined) {
+            appState.liters = Number(data.liters);
+          } else if (data.water_level_clean !== undefined) {
+            appState.liters = (appState.water_level_clean / 100) * 50.0;
+          }
+          if (data.dist !== undefined) appState.dist = Number(data.dist);
+          if (data.battery_voltage !== undefined) appState.battery_voltage = Number(data.battery_voltage);
+          if (data.pump_status !== undefined) appState.pump_status = Boolean(data.pump_status);
+          appState.fault = data.fault || 'none';
+          if (!controlLocked && data.auto_on_pct !== undefined && data.auto_off_pct !== undefined) {
+            appState.auto_on_pct = Number(data.auto_on_pct);
+            appState.auto_off_pct = Number(data.auto_off_pct);
+            applyThresholdsUI();
+          }
+          if (appState.stopTimer && !appState.pump_status && data.auto_mode === false) {
+            clearTimeout(appState.stopTimer); appState.stopTimer = 0;
+            showToast('บอร์ดยืนยันแล้ว: ปั๊มหยุด', 'success');
+          }
+
+          if (!controlLocked) {
+            if (data.auto_mode !== undefined) appState.auto_mode = Boolean(data.auto_mode);
+            if (!appState.auto_mode && data.pump_status !== undefined) {
+              appState.manual_pump = Boolean(data.pump_status);
+            }
+          }
+
+          appState.history.push({
+            time: appState.lastUpdate.toTimeString().split(' ')[0],
+            water: Math.max(0, Math.min(100, appState.water_level_clean)),
+            tds: appState.tds_out,
+            volt: appState.battery_voltage
+          });
+          if (appState.history.length > 30) appState.history.shift();
+          saveChartHistory();
+
+          setConnUI('connected', 'Online', 'ออนไลน์ (ESP32)', '✓ รับข้อมูลจากบอร์ดปกติ', 100, 'var(--success)');
+
+          if (prevPump !== appState.pump_status) {
+            addLog(appState.pump_status ? 'ปั๊มน้ำ RO: [เปิดทำงาน ON]' : 'ปั๊มน้ำ RO: [หยุดทำงาน OFF]', appState.pump_status ? 'success' : 'info');
+          }
+          if (!controlLocked && prevAuto !== appState.auto_mode) {
+            addLog(`โหมดควบคุมเปลี่ยนเป็น: [${appState.auto_mode ? 'AUTO' : 'MANUAL'}]`, 'info');
+          }
+
+          renderDashboard();
+          renderChart();
+        } catch (err) {
+          addLog(`อ่านข้อมูล JSON ไม่สำเร็จ: ${err.message}`, 'warning');
+        }
+      });
+
+      appState.mqttClient.on('error', (err) => {
+        if (appState.mode !== 'mqtt') return;
+        if (err.code === 4 || err.code === 5) {
+          localStorage.removeItem('aqua_cred');
+          appState.mqttClient.end(true);
+          showToast('ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง', 'danger');
+          showLogin('ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง');
+        }
+        else if (document.body.classList.contains('locked')) showLogin('เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ กำลังลองใหม่...', true);
+        setConnUI('error', 'Error', 'เชื่อมต่อขัดข้อง', `✖ ${err.message}`, 100, 'var(--danger)');
+        addLog(`ข้อผิดพลาด MQTT: ${err.message}`, 'danger');
+      });
+
+      appState.mqttClient.on('close', () => {
+        appState.mqttConnected = false;
+        if (appState.mode !== 'mqtt') return;
+        setConnUI('error', 'Disconnect', 'ขาดการเชื่อมต่อ', '✖ กำลังรอเชื่อมต่อใหม่อัตโนมัติ', 20, 'var(--danger)');
+      });
+    }
+
+    setInterval(() => {
+      document.getElementById('btnAuth').textContent = localStorage.getItem('aqua_cred') ? 'ออก' : 'เข้าระบบ';
+    }, 500);
+
+    function reconnectMQTT() {
+      if (!localStorage.getItem('aqua_cred')) { showLogin(); return; }
+      addLog('ผู้ใช้สั่งเชื่อมต่อ MQTT ใหม่...', 'info');
+      connectMQTT();
+    }
+
+    function setConnUI(dotState, pillText, cardTitle, cardSub, barPct, barColor) {
+      document.getElementById('mqttDot').className = `dot ${dotState}`;
+      document.getElementById('mqttStatusText').innerText = pillText;
+      document.getElementById('valConnState').innerText = cardTitle;
+      const sub = document.getElementById('statusConnSub');
+      sub.innerText = cardSub;
+      sub.style.color = barColor;
+      const bar = document.getElementById('fillConnBar');
+      bar.style.width = `${barPct}%`;
+      bar.style.background = barColor;
+    }
+
+    let _dashRaf = 0, _chartRaf = 0, _chartDirty = false;
+    function renderDashboard() {
+      if (_dashRaf) return;
+      _dashRaf = requestAnimationFrame(() => { _dashRaf = 0; _renderDashboardNow(); });
+    }
+
+    function updateSchematicArt(battVolt, tankPct, tdsVal) {
+      const setRect = (id, ratio, bottom, full) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const h = Math.max(0, Math.min(1, isNaN(ratio) ? 0 : ratio)) * full;
+        el.setAttribute('height', h.toFixed(1));
+        el.setAttribute('y', (bottom - h).toFixed(1));
+      };
+      setRect('artBatt', (battVolt - 21) / 4.2, 82, 56);
+      setRect('artTank', tankPct / 100, 86, 70);
+      const mark = document.getElementById('tdsMarker');
+      if (mark) {
+        const valid = typeof tdsVal === 'number' && !isNaN(tdsVal);
+        mark.hidden = !valid;
+        if (valid) mark.style.left = Math.min(100, Math.max(0, (tdsVal / 450) * 100)) + '%';
+      }
+    }
+
+    function _renderDashboardNow() {
+      if (!appState.hasData) return;
+
+      const pct = Math.max(0, Math.min(100, Math.round(appState.water_level_clean)));
+      const liters = appState.liters.toFixed(1);
+      const distText = appState.dist >= 0 ? `${appState.dist.toFixed(1)} cm` : 'อ่านค่าไม่ได้ (-1)';
+
+      document.getElementById('heroTankPct').innerText = `${pct}%`;
+      document.getElementById('heroTankLiters').innerText = `${liters} / 50.0 ลิตร`;
+      document.getElementById('labelTankDist').innerText = distText;
+      document.getElementById('labelLastUpdate').innerText = appState.lastUpdate ? appState.lastUpdate.toTimeString().split(' ')[0] : '--:--:--';
+
+      const readout = document.getElementById('tankReadout');
+      readout.classList.toggle('has-water', pct >= 42);
+
+      const liquid = document.getElementById('liquidTank');
+      liquid.style.height = `${Math.max(3, pct)}%`;
+      liquid.classList.remove('low-water', 'full-water');
+
+      const tankStatusEl = document.getElementById('labelTankStatus');
+      const kpiWaterSub = document.getElementById('statusWaterLevel');
+      const fillWaterBar = document.getElementById('fillWaterBar');
+      fillWaterBar.style.width = `${pct}%`;
+
+      const heroStage = document.getElementById('heroStage');
+      if (heroStage) heroStage.classList.remove('aura-low', 'aura-normal', 'aura-full');
+
+      const onThresh = appState.auto_on_pct;
+      const offThresh = appState.auto_off_pct;
+      if (pct <= onThresh) {
+        liquid.classList.add('low-water');
+        if (heroStage) heroStage.classList.add('aura-low');
+        tankStatusEl.innerText = `ระดับน้ำต่ำ (≤${onThresh}% เตรียมเติมน้ำ)`;
+        kpiWaterSub.innerText = `▲ ระดับต่ำ (≤${onThresh}%)`;
+        kpiWaterSub.style.color = 'var(--warning)';
+        fillWaterBar.style.background = 'var(--warning)';
+      } else if (pct >= offThresh) {
+        liquid.classList.add('full-water');
+        if (heroStage) heroStage.classList.add('aura-full');
+        tankStatusEl.innerText = `น้ำเต็มเกณฑ์ (≥${offThresh}% ตัดปั๊ม AUTO)`;
+        kpiWaterSub.innerText = `✓ เต็มเกณฑ์ (≥${offThresh}%)`;
+        kpiWaterSub.style.color = 'var(--success)';
+        fillWaterBar.style.background = 'var(--success)';
+      } else {
+        if (heroStage) heroStage.classList.add('aura-normal');
+        tankStatusEl.innerText = `ระดับน้ำปกติ (${onThresh + 1}% – ${offThresh - 1}%)`;
+        kpiWaterSub.innerText = '✓ ระดับน้ำปกติ';
+        kpiWaterSub.style.color = 'var(--primary)';
+        fillWaterBar.style.background = 'var(--primary)';
+      }
+
+      const flowBatt = document.getElementById('flowBattVal');
+      if (flowBatt) flowBatt.innerText = `${appState.battery_voltage.toFixed(2)} V`;
+
+      document.getElementById('valWaterPct').innerHTML = `${pct} <small>%</small>`;
+
+      const pumpCircle = document.getElementById('pumpIconCircle');
+      const pumpStrip = document.getElementById('pumpStrip');
+      const pipeFlow = document.getElementById('pipeFlow');
+      const pumpText = document.getElementById('labelPumpStateText');
+      const bubbles = document.getElementById('tankBubbles');
+      if (appState.pump_status) {
+        pumpCircle.classList.add('running');
+        if (pumpStrip) pumpStrip.classList.add('running');
+        pipeFlow.classList.add('active');
+        if (bubbles) bubbles.classList.add('active');
+        pumpText.innerText = 'ปั๊มกำลังทำงาน';
+        pumpText.style.color = 'var(--success)';
+      } else {
+        pumpCircle.classList.remove('running');
+        if (pumpStrip) pumpStrip.classList.remove('running');
+        pipeFlow.classList.remove('active');
+        if (bubbles) bubbles.classList.remove('active');
+        pumpText.innerText = 'ปั๊มหยุดทำงาน';
+        pumpText.style.color = 'var(--text-muted)';
+      }
+
+      document.getElementById('valTdsOut').innerHTML = `${appState.tds_out} <small>ppm</small>`;
+      const tdsPct = Math.min(100, (appState.tds_out / 450) * 100).toFixed(1);
+      document.getElementById('valTdsPercent').innerText = `${tdsPct}%`;
+      const fillTds = document.getElementById('fillTdsBar');
+      fillTds.style.width = `${tdsPct}%`;
+      const statusTds = document.getElementById('statusTdsOut');
+
+      const heroTdsBox = document.getElementById('heroTdsBox');
+      const tankTdsEl = document.getElementById('labelTankTds');
+      const tankTdsStatus = document.getElementById('labelTankTdsStatus');
+      if (tankTdsEl) tankTdsEl.innerText = `${appState.tds_out}`;
+      if (heroTdsBox) heroTdsBox.classList.remove('tds-good', 'tds-ok', 'tds-bad');
+
+      if (appState.tds_out <= 50) {
+        statusTds.innerText = '✓ บริสุทธิ์สูง (เกณฑ์ RO)';
+        statusTds.style.color = 'var(--success)';
+        fillTds.style.background = 'var(--success)';
+        if (heroTdsBox) heroTdsBox.classList.add('tds-good');
+        if (tankTdsEl) tankTdsEl.style.color = 'var(--success)';
+        if (tankTdsStatus) {
+          tankTdsStatus.innerText = '✓ บริสุทธิ์สูง (RO)';
+          tankTdsStatus.style.color = 'var(--success)';
+          tankTdsStatus.style.borderColor = 'rgba(48, 209, 88, 0.40)';
+        }
+      } else if (appState.tds_out < 450) {
+        statusTds.innerText = '✓ ผ่านเกณฑ์น้ำดื่มกรมอนามัย';
+        statusTds.style.color = 'var(--cyan)';
+        fillTds.style.background = 'var(--cyan)';
+        if (heroTdsBox) heroTdsBox.classList.add('tds-ok');
+        if (tankTdsEl) tankTdsEl.style.color = 'var(--cyan)';
+        if (tankTdsStatus) {
+          tankTdsStatus.innerText = '✓ ผ่านเกณฑ์น้ำดื่ม';
+          tankTdsStatus.style.color = 'var(--cyan)';
+          tankTdsStatus.style.borderColor = 'rgba(56, 189, 248, 0.40)';
+        }
+      } else {
+        statusTds.innerText = '✖ เกินเกณฑ์! ควรตรวจเช็กไส้กรอง';
+        statusTds.style.color = 'var(--danger)';
+        fillTds.style.background = 'var(--danger)';
+        if (heroTdsBox) heroTdsBox.classList.add('tds-bad');
+        if (tankTdsEl) tankTdsEl.style.color = 'var(--danger)';
+        if (tankTdsStatus) {
+          tankTdsStatus.innerText = '✖ เกินเกณฑ์!';
+          tankTdsStatus.style.color = 'var(--danger)';
+          tankTdsStatus.style.borderColor = 'var(--danger)';
+        }
+      }
+
+      document.getElementById('valBatteryVolt').innerHTML = `${appState.battery_voltage.toFixed(2)} <small>V</small>`;
+      let bPct = Math.round(((appState.battery_voltage - 21.0) / (25.2 - 21.0)) * 100);
+      bPct = Math.max(0, Math.min(100, bPct));
+      const fillBatt = document.getElementById('fillBatteryBar');
+      fillBatt.style.width = `${bPct}%`;
+      const statusBatt = document.getElementById('statusBatteryState');
+
+      if (appState.battery_voltage < 22.0) {
+        statusBatt.innerText = `✖ แรงดันต่ำ (<22.0V)`;
+        statusBatt.style.color = 'var(--danger)';
+        fillBatt.style.background = 'var(--danger)';
+      } else if (appState.battery_voltage < 23.4) {
+        statusBatt.innerText = `▲ ปานกลาง (${bPct}%)`;
+        statusBatt.style.color = 'var(--warning)';
+        fillBatt.style.background = 'var(--warning)';
+      } else {
+        statusBatt.innerText = `✓ แรงดันปกติ (${bPct}%)`;
+        statusBatt.style.color = 'var(--success)';
+        fillBatt.style.background = 'var(--success)';
+      }
+
+      document.getElementById('switchAutoMode').checked = appState.auto_mode;
+      const manualSwitch = document.getElementById('switchManualPump');
+      manualSwitch.checked = appState.manual_pump;
+      manualSwitch.disabled = appState.auto_mode;
+
+      // Update Page 2 Live Status Summary
+      const ctrlWater = document.getElementById('ctrlWaterSummary');
+      const ctrlPump = document.getElementById('ctrlPumpSummary');
+      const ctrlMode = document.getElementById('ctrlModeSummary');
+      if (ctrlWater) ctrlWater.innerText = `${pct}% (${liters} / 50.0 ลิตร)`;
+      if (ctrlPump) {
+        ctrlPump.innerText = appState.pump_status ? 'ปั๊มกำลังทำงาน' : 'ปั๊มหยุดทำงาน';
+        ctrlPump.style.color = appState.pump_status ? 'var(--success)' : 'var(--text-muted)';
+      }
+      if (ctrlMode) ctrlMode.innerText = appState.auto_mode ? 'AUTO' : 'MANUAL';
+
+      updateSchematicArt(appState.battery_voltage, pct, appState.tds_out);
+      updateDailyStats(appState.liters);
+      renderDiagnostics(bPct);
+      evaluateAlerts();
+    }
+
+    function setChartMetric(metric, btn) {
+      appState.chartMetric = metric;
+      document.querySelectorAll('.chart-tab').forEach(el => el.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      renderChart();
+    }
+
+    function buildSmoothPath(coords) {
+      if (coords.length === 0) return '';
+      if (coords.length === 1) return `M${coords[0].x.toFixed(1)},${coords[0].y.toFixed(1)}`;
+      let d = `M${coords[0].x.toFixed(1)},${coords[0].y.toFixed(1)}`;
+      for (let i = 0; i < coords.length - 1; i++) {
+        const p0 = coords[i];
+        const p1 = coords[i + 1];
+        const cx = ((p0.x + p1.x) / 2).toFixed(1);
+        d += ` C${cx},${p0.y.toFixed(1)} ${cx},${p1.y.toFixed(1)} ${p1.x.toFixed(1)},${p1.y.toFixed(1)}`;
+      }
+      return d;
+    }
+
+    function isDashboardPageActive() {
+      const el = document.getElementById('page-dashboard');
+      return !!(el && el.classList.contains('active'));
+    }
+
+    function renderChart(force) {
+      if (!force && !isDashboardPageActive()) { _chartDirty = true; return; }
+      if (_chartRaf) return;
+      _chartRaf = requestAnimationFrame(() => { _chartRaf = 0; _chartDirty = false; _renderChartNow(); });
+    }
+
+    function _renderChartNow() {
+      const svg = document.getElementById('trendSvg');
+      const W = svg.clientWidth || 800, H = svg.clientHeight || 180, padL = 44, padR = 22, padT = 22, padB = 26;
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+      const pts = appState.history;
+
+      const meta = {
+        water: { color: '#38bdf8', unit: '%', min: 0, max: 100, dec: 0 },
+        tds:   { color: '#30d158', unit: ' ppm', min: 0, max: 450, dec: 0 },
+        volt:  { color: '#ffc043', unit: ' V', min: 20, max: 26, dec: 1 }
+      }[appState.chartMetric];
+
+      if (pts.length === 0) {
+        svg.innerHTML = `
+          <line x1="${padL}" y1="${padT}" x2="${W - padR}" y2="${padT}" stroke="var(--hairline)" stroke-dasharray="4 4"/>
+          <line x1="${padL}" y1="${H / 2}" x2="${W - padR}" y2="${H / 2}" stroke="var(--hairline)" stroke-dasharray="4 4"/>
+          <line x1="${padL}" y1="${H - padB}" x2="${W - padR}" y2="${H - padB}" stroke="var(--hairline)"/>
+          <text x="${W / 2}" y="${H / 2 + 4}" text-anchor="middle" fill="var(--text-muted)" font-size="13">รอข้อมูลจาก ESP32...</text>
+        `;
+        return;
+      }
+
+      const vals = pts.map(p => p[appState.chartMetric]);
+      let dataMin = meta.min;
+      let dataMax = meta.max;
+      if (appState.chartMetric === 'tds') {
+        dataMin = 0;
+        dataMax = Math.max(50, Math.ceil((Math.max(...vals) * 1.25) / 10) * 10);
+      } else {
+        dataMin = Math.min(meta.min, ...vals);
+        dataMax = Math.max(meta.max, ...vals);
+      }
+      const span = Math.max(1, dataMax - dataMin);
+      const midVal = (dataMin + dataMax) / 2;
+
+      const coords = pts.map((p, idx) => {
+        const x = pts.length === 1 ? (padL + W - padR) / 2 : padL + (idx / (pts.length - 1)) * (W - padL - padR);
+        const y = H - padB - ((p[appState.chartMetric] - dataMin) / span) * (H - padT - padB);
+        return { x, y, val: p[appState.chartMetric], time: p.time };
+      });
+
+      const linePath = buildSmoothPath(coords);
+      const areaPath = coords.length > 1
+        ? `${linePath} L${coords[coords.length - 1].x.toFixed(1)},${H - padB} L${coords[0].x.toFixed(1)},${H - padB} Z`
+        : '';
+
+      const last = coords[coords.length - 1];
+      const first = coords[0];
+      const dots = coords.map(c => `<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="3" fill="${meta.color}" opacity="0.8"><title>${c.time}: ${c.val}${meta.unit}</title></circle>`).join('');
+
+      svg.innerHTML = `
+        <defs>
+          <linearGradient id="chartGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="${meta.color}" stop-opacity="0.22"/>
+            <stop offset="100%" stop-color="${meta.color}" stop-opacity="0.0"/>
+          </linearGradient>
+        </defs>
+        <text x="${padL - 8}" y="${padT + 4}" text-anchor="end" fill="var(--text-muted)" font-size="11">${dataMax.toFixed(meta.dec)}</text>
+        <text x="${padL - 8}" y="${(H - padB + padT) / 2 + 4}" text-anchor="end" fill="var(--text-muted)" font-size="11">${midVal.toFixed(meta.dec)}</text>
+        <text x="${padL - 8}" y="${H - padB + 4}" text-anchor="end" fill="var(--text-muted)" font-size="11">${dataMin.toFixed(meta.dec)}</text>
+
+        <line x1="${padL}" y1="${padT}" x2="${W - padR}" y2="${padT}" stroke="var(--hairline)" stroke-dasharray="4 4"/>
+        <line x1="${padL}" y1="${(H - padB + padT) / 2}" x2="${W - padR}" y2="${(H - padB + padT) / 2}" stroke="var(--hairline)" stroke-dasharray="4 4"/>
+        <line x1="${padL}" y1="${H - padB}" x2="${W - padR}" y2="${H - padB}" stroke="var(--hairline)"/>
+
+        ${areaPath ? `<path d="${areaPath}" fill="url(#chartGrad)"/>` : ''}
+        ${coords.length > 1 ? `<path d="${linePath}" fill="none" stroke="${meta.color}" stroke-width="2.6" stroke-linecap="round"/>` : ''}
+        ${dots}
+        <line id="chartCrosshair" x1="0" y1="${padT}" x2="0" y2="${H - padB}" stroke="var(--text-muted)" stroke-width="1" stroke-dasharray="3 3" opacity="0"/>
+        <circle id="chartHoverDot" cx="0" cy="0" r="5.5" fill="${meta.color}" stroke="#fff" stroke-width="2" opacity="0"/>
+        <circle cx="${last.x.toFixed(1)}" cy="${last.y.toFixed(1)}" r="5" fill="${meta.color}" stroke="var(--bg-card-solid)" stroke-width="2"/>
+        <text x="${Math.max(padL + 30, Math.min(W - padR - 20, last.x)).toFixed(1)}" y="${Math.max(15, last.y - 11).toFixed(1)}" text-anchor="middle" fill="${meta.color}" font-size="12" font-weight="700">${last.val}${meta.unit}</text>
+
+        <text x="${padL}" y="${H - 6}" text-anchor="start" fill="var(--text-muted)" font-size="10.5">${first.time}</text>
+        <text x="${W - padR}" y="${H - 6}" text-anchor="end" fill="var(--text-muted)" font-size="10.5">${last.time}</text>
+      `;
+
+      appState._chartCoords = coords;
+      appState._chartPts = pts;
+    }
+
+    let _hoverRaf = 0;
+    function onChartPointerMove(evt) {
+      const cx = evt.touches ? evt.touches[0].clientX : evt.clientX;
+      if (_hoverRaf) { cancelAnimationFrame(_hoverRaf); }
+      _hoverRaf = requestAnimationFrame(() => { _hoverRaf = 0; _chartHover(cx); });
+    }
+
+    function _chartHover(clientX) {
+      const coords = appState._chartCoords;
+      const pts = appState._chartPts;
+      const svg = document.getElementById('trendSvg');
+      const tooltip = document.getElementById('chartTooltip');
+      const cross = document.getElementById('chartCrosshair');
+      const dot = document.getElementById('chartHoverDot');
+      if (!coords || !coords.length || !svg || !tooltip || !cross || !dot) return;
+
+      const rect = svg.getBoundingClientRect();
+      const relX = Math.max(0, Math.min(rect.width, clientX - rect.left));
+      const svgX = (relX / rect.width) * (svg.viewBox.baseVal.width || 800);
+
+      let bestIdx = 0;
+      let bestDist = Infinity;
+      coords.forEach((c, i) => {
+        const d = Math.abs(c.x - svgX);
+        if (d < bestDist) { bestDist = d; bestIdx = i; }
+      });
+
+      const c = coords[bestIdx];
+      const p = pts[bestIdx];
+      cross.setAttribute('x1', c.x.toFixed(1));
+      cross.setAttribute('x2', c.x.toFixed(1));
+      cross.setAttribute('opacity', '0.6');
+      dot.setAttribute('cx', c.x.toFixed(1));
+      dot.setAttribute('cy', c.y.toFixed(1));
+      dot.setAttribute('opacity', '1');
+
+      const pctLeft = (c.x / (svg.viewBox.baseVal.width || 800)) * 100;
+      tooltip.style.left = `${Math.max(14, Math.min(86, pctLeft))}%`;
+      tooltip.innerHTML = `<div class="tt-time">${p.time}</div><div>น้ำ: <b>${p.water}%</b> · TDS: <b>${p.tds} ppm</b> · แบต: <b>${p.volt}V</b></div>`;
+      tooltip.classList.add('show');
+    }
+
+    function onChartPointerLeave() {
+      const tooltip = document.getElementById('chartTooltip');
+      const cross = document.getElementById('chartCrosshair');
+      const dot = document.getElementById('chartHoverDot');
+      if (tooltip) tooltip.classList.remove('show');
+      if (cross) cross.setAttribute('opacity', '0');
+      if (dot) dot.setAttribute('opacity', '0');
+    }
+
+    function renderControlUI() {
+      document.getElementById('switchAutoMode').checked = appState.auto_mode;
+      const manualSwitch = document.getElementById('switchManualPump');
+      manualSwitch.checked = appState.manual_pump;
+      manualSwitch.disabled = appState.auto_mode;
+
+      const ctrlMode = document.getElementById('ctrlModeSummary');
+      if (ctrlMode) ctrlMode.innerText = appState.auto_mode ? 'AUTO' : 'MANUAL';
+
+      const qModeBtn = document.getElementById('quickModeBtn');
+      const qModeLbl = document.getElementById('quickModeLabel');
+      const qPumpBtn = document.getElementById('quickPumpBtn');
+      const qPumpLbl = document.getElementById('quickPumpLabel');
+      if (qModeBtn) qModeBtn.classList.toggle('active-mode', appState.auto_mode);
+      if (qModeLbl) qModeLbl.innerText = appState.auto_mode ? 'โหมด: AUTO' : 'โหมด: MANUAL';
+      if (qPumpBtn) {
+        qPumpBtn.disabled = appState.auto_mode;
+        qPumpBtn.classList.toggle('active-pump', !appState.auto_mode && appState.manual_pump);
+      }
+      if (qPumpLbl) {
+        qPumpLbl.innerText = appState.auto_mode
+          ? 'สั่งปั๊ม (ปิด AUTO ก่อน)'
+          : (appState.manual_pump ? 'ปิดปั๊ม' : 'เปิดปั๊ม');
+      }
+    }
+
+    function resetDashboardUI() {
+      appState.hasData = false;
+      appState.fault = 'none';
+      appState.isStale = false;
+      appState.pump_status = false;
+      appState.auto_mode = false;
+      appState.manual_pump = false;
+      appState.lastUpdate = null;
+      appState.lastTrackedLiters = null;
+      appState.pumpSessionSec = 0;
+      evaluateAlerts();
+
+      const heroStage = document.getElementById('heroStage');
+      if (heroStage) heroStage.classList.remove('aura-low', 'aura-normal', 'aura-full');
+      const flowBatt = document.getElementById('flowBattVal');
+      if (flowBatt) flowBatt.innerText = '-- V';
+
+      document.getElementById('heroTankPct').innerText = '--%';
+      document.getElementById('heroTankLiters').innerText = '-- / 50.0 ลิตร';
+      document.getElementById('tankReadout').classList.remove('has-water');
+      const liquid = document.getElementById('liquidTank');
+      liquid.style.height = '0%';
+      liquid.classList.remove('low-water', 'full-water');
+
+      const heroTdsBox = document.getElementById('heroTdsBox');
+      const tankTdsEl = document.getElementById('labelTankTds');
+      const tankTdsStatus = document.getElementById('labelTankTdsStatus');
+      if (heroTdsBox) heroTdsBox.classList.remove('tds-good', 'tds-ok', 'tds-bad');
+      if (tankTdsEl) { tankTdsEl.innerText = '--'; tankTdsEl.style.color = 'var(--text-main)'; }
+      if (tankTdsStatus) { tankTdsStatus.innerText = 'รอข้อมูล'; tankTdsStatus.style.color = 'var(--text-muted)'; tankTdsStatus.style.borderColor = 'var(--hairline)'; }
+
+      document.getElementById('labelTankStatus').innerText = 'รอข้อมูลจาก ESP32...';
+      document.getElementById('labelTankDist').innerText = '-- cm';
+      document.getElementById('labelLastUpdate').innerText = '--:--:--';
+
+      document.getElementById('pumpIconCircle').classList.remove('running');
+      const pumpStrip = document.getElementById('pumpStrip');
+      if (pumpStrip) pumpStrip.classList.remove('running');
+      document.getElementById('pipeFlow').classList.remove('active');
+      const bubbles = document.getElementById('tankBubbles');
+      if (bubbles) bubbles.classList.remove('active');
+      const pumpText = document.getElementById('labelPumpStateText');
+      pumpText.innerText = 'ปั๊มหยุดทำงาน';
+      pumpText.style.color = 'var(--text-muted)';
+
+      document.getElementById('valWaterPct').innerHTML = '-- <small>%</small>';
+      document.getElementById('statusWaterLevel').innerText = '… รอข้อมูลเซนเซอร์';
+      document.getElementById('statusWaterLevel').style.color = 'var(--text-muted)';
+      document.getElementById('fillWaterBar').style.width = '0%';
+
+      document.getElementById('valTdsOut').innerHTML = '-- <small>ppm</small>';
+      document.getElementById('valTdsPercent').innerText = '0%';
+      document.getElementById('statusTdsOut').innerText = '… รอข้อมูลเซนเซอร์';
+      document.getElementById('statusTdsOut').style.color = 'var(--text-muted)';
+      document.getElementById('fillTdsBar').style.width = '0%';
+
+      document.getElementById('valBatteryVolt').innerHTML = '-- <small>V</small>';
+      document.getElementById('statusBatteryState').innerText = '… รอข้อมูลแรงดันไฟ';
+      document.getElementById('statusBatteryState').style.color = 'var(--text-muted)';
+      document.getElementById('fillBatteryBar').style.width = '0%';
+
+      const ctrlWater = document.getElementById('ctrlWaterSummary');
+      const ctrlPump = document.getElementById('ctrlPumpSummary');
+      if (ctrlWater) ctrlWater.innerText = '--% (-- / 50.0 ลิตร)';
+      if (ctrlPump) { ctrlPump.innerText = 'ปั๊มหยุดทำงาน'; ctrlPump.style.color = 'var(--text-muted)'; }
+
+      setGauge('gaugePurityArc', 'gaugePurityVal', 0, 'var(--success)');
+      setGauge('gaugeFilterArc', 'gaugeFilterVal', 0, 'var(--cyan)');
+      setGauge('gaugeBattArc', 'gaugeBattVal', 0, 'var(--warning)');
+      ['gaugePurityVal', 'gaugeFilterVal', 'gaugeBattVal'].forEach(id => {
+        const el = document.getElementById(id); if (el) el.innerText = '--%';
+      });
+      const diagText = document.getElementById('diagSummaryText');
+      if (diagText) diagText.innerText = 'ระบบกำลังรอรับข้อมูล Telemetry เพื่อวิเคราะห์สถานะการทำงาน...';
+      const runtimeEst = document.getElementById('diagRuntimeEst');
+      if (runtimeEst) runtimeEst.innerText = 'สำรองไฟ: -- ชม.';
+
+      updateSchematicArt(NaN, 0, NaN);
+      renderControlUI();
+    }
+
+    function onToggleAutoMode(isAuto) {
+      if (appState.mode !== 'sim' && !controlsReady()) {
+        showToast('ยังไม่ได้เชื่อมต่อกับบอร์ด ESP32', 'warning');
+        renderControlUI();
+        return;
+      }
+      appState.lastControlSentAt = Date.now();
+      appState.auto_mode = isAuto;
+      renderControlUI();
+      addLog(`เปลี่ยนโหมดควบคุม: [${isAuto ? 'AUTO' : 'MANUAL'}]`, 'info');
+      showToast(`เปลี่ยนโหมดควบคุมเป็น ${isAuto ? 'AUTO' : 'MANUAL'}`, 'info');
+      if (appState.mode === 'sim') {
+        evaluateSimPump();
+        renderDashboard();
+      } else {
+        publishControl();
+      }
+    }
+
+    function onToggleManualPump(isOn) {
+      if (appState.mode !== 'sim' && !controlsReady()) {
+        showToast('ยังไม่ได้เชื่อมต่อกับบอร์ด ESP32', 'warning');
+        renderControlUI();
+        return;
+      }
+      if (appState.auto_mode) {
+        showToast('กรุณาปิดโหมด AUTO ก่อนสั่งปั๊มด้วยตนเอง', 'warning');
+        renderControlUI();
+        return;
+      }
+      appState.lastControlSentAt = Date.now();
+      appState.manual_pump = isOn;
+      renderControlUI();
+      addLog(`สั่งปั๊ม [MANUAL]: [${isOn ? 'เปิด (ON)' : 'ปิด (OFF)'}]`, isOn ? 'success' : 'info');
+      showToast(`สั่งปั๊ม [MANUAL]: ${isOn ? 'เปิดทำงาน (ON)' : 'ปิดการทำงาน (OFF)'}`, isOn ? 'success' : 'info');
+      if (appState.mode === 'sim') {
+        if (!appState.auto_mode) appState.pump_status = isOn;
+        renderDashboard();
+      } else {
+        publishControl();
+      }
+    }
+
+    const SIM_ISOLATED = ['auto_mode', 'manual_pump', 'auto_on_pct', 'auto_off_pct', 'dailyLiters', 'dailyRuntimeSec', 'history'];
+
+    function toggleDataSourceMode() {
+      const btn = document.getElementById('btnModeToggle');
+      const panel = document.getElementById('simPanel');
+      const btnReconnect = document.getElementById('btnReconnect');
+
+      if (appState.mode === 'mqtt') {
+        appState.realSnapshot = {};
+        SIM_ISOLATED.forEach(k => { appState.realSnapshot[k] = Array.isArray(appState[k]) ? appState[k].slice() : appState[k]; });
+        appState.history = [];
+        appState.mode = 'sim';
+        document.body.classList.add('sim-on');
+        if (appState.mqttClient) {
+          try { appState.mqttClient.end(true); } catch (_) {}
+          appState.mqttClient = null;
+        }
+        appState.mqttConnected = false;
+        btn.innerText = 'โหมดจำลอง';
+        btn.classList.add('ghost');
+        btnReconnect.style.display = 'none';
+        panel.classList.add('open');
+
+        setConnUI('connected', 'Simulator', 'โหมดจำลอง', '✓ จำลองข้อมูลทำงานปกติ', 100, 'var(--primary)');
+        addLog('เข้าสู่โหมดจำลอง (Simulator Mode)', 'info');
+        applySimPreset('low');
+        renderControlUI();
+
+        if (appState.simTimer) clearInterval(appState.simTimer);
+        appState.simTimer = setInterval(runSimTick, 1800);
+      } else {
+        if (appState.realSnapshot) Object.assign(appState, appState.realSnapshot);
+        Object.assign(appState, { pump_status: false, pumpSessionSec: 0, lastTrackedLiters: null, lastControlSentAt: 0 });
+        appState.mode = 'mqtt';
+        document.body.classList.remove('sim-on');
+        applyThresholdsUI();
+        renderControlUI();
+        renderDailyStats();
+        if (appState.simTimer) {
+          clearInterval(appState.simTimer);
+          appState.simTimer = null;
+        }
+        btn.innerText = 'เชื่อมต่อจริง';
+        btn.classList.remove('ghost');
+        btnReconnect.style.display = 'inline-flex';
+        panel.classList.remove('open');
+
+        if (!Array.isArray(appState.history)) appState.history = [];
+        resetDashboardUI();
+        renderChart();
+        addLog('สลับกลับสู่โหมด MQTT Live', 'info');
+        connectMQTT();
+      }
+    }
+
+    function evaluateSimPump() {
+      if (!appState.auto_mode) {
+        appState.pump_status = appState.manual_pump;
+        return;
+      }
+      if (appState.water_level_clean >= appState.auto_off_pct && appState.pump_status) {
+        appState.pump_status = false;
+        addLog(`[AUTO] น้ำถึง ${appState.auto_off_pct}% -> ตัดปั๊มอัตโนมัติ`, 'info');
+      } else if (appState.water_level_clean <= appState.auto_on_pct && !appState.pump_status) {
+        appState.pump_status = true;
+        addLog(`[AUTO] น้ำ ≤${appState.auto_on_pct}% -> เปิดปั๊มอัตโนมัติ`, 'success');
+      }
+    }
+
+    function syncSimUI(pct, tds, volt) {
+      appState.hasData = true;
+      appState.isStale = false;
+      appState.lastUpdate = new Date();
+      appState.water_level_clean = pct;
+      appState.liters = (pct / 100) * 50.0;
+      appState.dist = Number((55.0 - (pct / 100) * 25.0).toFixed(1));
+      appState.tds_out = tds;
+      appState.battery_voltage = volt;
+
+      document.getElementById('simRangeWater').value = Math.round(pct);
+      document.getElementById('simValWater').innerText = `${Math.round(pct)}%`;
+      document.getElementById('simRangeTds').value = tds;
+      document.getElementById('simValTds').innerText = `${tds} ppm`;
+      document.getElementById('simRangeVolt').value = volt.toFixed(1);
+      document.getElementById('simValVolt').innerText = `${volt.toFixed(2)} V`;
+
+      evaluateSimPump();
+
+      appState.history.push({
+        time: appState.lastUpdate.toTimeString().split(' ')[0],
+        water: Math.round(pct),
+        tds: tds,
+        volt: Number(volt.toFixed(2))
+      });
+      if (appState.history.length > 30) appState.history.shift();
+      saveChartHistory();
+
+      renderDashboard();
+      renderChart();
+    }
+
+    function applySimPreset(type) {
+      if (type === 'normal') {
+        appState.auto_mode = true;
+        syncSimUI(55, 28, 24.2);
+        addLog('จำลองสถานการณ์: ปกติ (น้ำ 55%, TDS 28 ppm)', 'info');
+      } else if (type === 'low') {
+        appState.auto_mode = true;
+        syncSimUI(35, 30, 24.0);
+        addLog('จำลองสถานการณ์: น้ำต่ำ 35% (ปั๊มเริ่มเติมน้ำ)', 'warning');
+      } else if (type === 'full') {
+        appState.auto_mode = true;
+        syncSimUI(85, 24, 24.6);
+        addLog('จำลองสถานการณ์: น้ำเต็ม 85% (ปั๊มตัดการทำงาน)', 'success');
+      } else if (type === 'alert') {
+        syncSimUI(45, 535, 21.5);
+        addLog('จำลองสถานการณ์: TDS สูงเกินเกณฑ์ (535 ppm) & แบตต่ำ (21.5V)', 'danger');
+      }
+    }
+
+    function onSimSlider(kind, val) {
+      const pct = kind === 'water' ? Number(val) : appState.water_level_clean;
+      const tds = kind === 'tds' ? Number(val) : appState.tds_out;
+      const volt = kind === 'volt' ? Number(val) : appState.battery_voltage;
+      syncSimUI(pct, tds, volt);
+    }
+
+    function runSimTick() {
+      if (appState.mode !== 'sim') return;
+      let nextPct = appState.water_level_clean;
+      if (appState.pump_status) {
+        nextPct = Math.min(100, nextPct + 2);
+      }
+      const nextTds = Math.max(5, Math.min(600, appState.tds_out + Math.round((Math.random() - 0.5) * 2)));
+      syncSimUI(nextPct, nextTds, appState.battery_voltage);
+    }
+
+    function controlsReady() {
+      return appState.mode === 'sim' || (appState.mqttConnected && appState.hasData && !appState.isStale);
+    }
+
+    function publishControl(emergency) {
+      if (!appState.mqttConnected || !appState.mqttClient || (!emergency && !controlsReady())) {
+        addLog('ส่งคำสั่งไม่ได้: ยังไม่ได้เชื่อมต่อกับบอร์ด', 'warning');
+        return false;
+      }
+      const cmd = { auto_mode: appState.auto_mode, manual_pump: appState.manual_pump, timestamp: Date.now() };
+      if (appState.hasData) Object.assign(cmd, { auto_on_pct: appState.auto_on_pct, auto_off_pct: appState.auto_off_pct });
+      appState.mqttClient.publish(MQTT_CONFIG.topicControl, JSON.stringify(cmd), { qos: 1 });
+      return true;
+    }
+
+    function showLogin(msg = '', waiting = false) {
+      document.body.classList.add('locked');
+      document.getElementById('loginMsg').textContent = msg;
+      document.getElementById('loginBtn').disabled = waiting;
+    }
+
+    function logout() {
+      localStorage.removeItem('aqua_cred');
+      location.reload();
+    }
+
+    function saveLogin() {
+      document.body.classList.remove('locked'); // close at once; auth error reopens it
+      localStorage.setItem('aqua_cred', JSON.stringify({
+        username: document.getElementById('loginUser').value.trim(),
+        password: document.getElementById('loginPass').value
+      }));
+      document.getElementById('loginPass').value = '';
+      connectMQTT();
+    }
+
+    function syncLocks() {
+      const off = !controlsReady();
+      document.querySelectorAll('#switchAutoMode, #rangeAutoOn, #rangeAutoOff, .preset-pill, [onclick="resetThresholds()"], #quickModeBtn')
+        .forEach(el => el.disabled = off);
+      document.querySelectorAll('#switchManualPump, #quickPumpBtn').forEach(el => el.disabled = off || appState.auto_mode);
+      document.body.classList.toggle('stale', appState.mode === 'mqtt' && appState.hasData && off);
+    }
+    setInterval(syncLocks, 300);
+
+    window.addEventListener('resize', () => renderChart(true));
+
+    function switchPage(pageId) {
+      const validPages = ['water', 'control', 'dashboard'];
+      const target = validPages.includes(pageId) ? pageId : 'water';
+
+      document.querySelectorAll('.page-tab, .mobile-nav-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.page === target);
+      });
+      document.querySelectorAll('.page-view').forEach(view => {
+        view.classList.toggle('active', view.id === `page-${target}`);
+      });
+
+      localStorage.setItem('aqua_active_page', target);
+      if (target === 'dashboard') { renderChart(true); renderDailyStats(); }
+    }
+
+    function applyThresholdPreset(onPct, offPct, label) {
+      appState.lastControlSentAt = Date.now();
+      appState.auto_on_pct = onPct;
+      appState.auto_off_pct = offPct;
+      if (appState.mode !== 'sim') localStorage.setItem('aqua_thresholds', JSON.stringify({ on: onPct, off: offPct }));
+      applyThresholdsUI();
+      addLog(`ใช้เกณฑ์${label} (${onPct}% / ${offPct}%)`, 'info');
+      showToast(`ตั้งค่าเกณฑ์${label}: เปิด ≤${onPct}% / ตัด ≥${offPct}%`, 'success');
+      if (appState.mode === 'sim') {
+        evaluateSimPump();
+        renderDashboard();
+      } else {
+        publishControl();
+      }
+    }
+
+    let _saveHistTimer = 0;
+    function saveChartHistory() {
+      clearTimeout(_saveHistTimer);
+      _saveHistTimer = setTimeout(() => {
+        try { if (appState.mode !== 'sim') localStorage.setItem('aqua_chart_history', JSON.stringify(appState.history)); } catch (_) {}
+      }, 2000);
+    }
+    window.addEventListener('pagehide', () => {
+      try { if (appState.mode !== 'sim') localStorage.setItem('aqua_chart_history', JSON.stringify(appState.history)); } catch (_) {}
+    });
+
+    function renderLogRow(timeStr, msg, type = 'info') {
+      const list = document.getElementById('eventLogsList');
+      const row = document.createElement('div');
+      row.className = 'log-row';
+      row.dataset.type = type;
+      if (!matchesLogFilter(type, appState.logFilter)) {
+        row.style.display = 'none';
+      }
+
+      const timeSpan = document.createElement('span');
+      timeSpan.className = 'log-time';
+      timeSpan.textContent = `[${timeStr}]`;
+
+      const msgSpan = document.createElement('span');
+      if (type === 'success') msgSpan.style.color = 'var(--success)';
+      else if (type === 'warning') msgSpan.style.color = 'var(--warning)';
+      else if (type === 'danger') msgSpan.style.color = 'var(--danger)';
+      msgSpan.textContent = msg;
+
+      row.appendChild(timeSpan);
+      row.appendChild(msgSpan);
+      list.insertBefore(row, list.firstChild);
+      while (list.children.length > 60) list.removeChild(list.lastChild);
+    }
+
+    function matchesLogFilter(type, filter) {
+      if (filter === 'all') return true;
+      if (filter === 'success') return type === 'success';
+      if (filter === 'alert') return type === 'warning' || type === 'danger';
+      return true;
+    }
+
+    function setLogFilter(filter, btn) {
+      appState.logFilter = filter;
+      document.querySelectorAll('.log-filter-btn').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      document.querySelectorAll('#eventLogsList .log-row').forEach(row => {
+        row.style.display = matchesLogFilter(row.dataset.type || 'info', filter) ? 'flex' : 'none';
+      });
+    }
+
+    function exportHistoryCSV() {
+      if (!appState.history.length) {
+        addLog('ยังไม่มีข้อมูลกราฟสำหรับส่งออก CSV', 'warning');
+        return;
+      }
+      const header = ['เวลา', 'ระดับน้ำ (%)', 'คุณภาพน้ำ TDS (ppm)', 'แรงดันแบตเตอรี่ (V)'];
+      const rows = appState.history.map(p => [p.time, p.water, p.tds, p.volt]);
+      const csv = '\uFEFF' + [header, ...rows].map(r => r.join(',')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const today = getTodayKey();
+      a.href = url;
+      a.download = `aqua_telemetry_${today}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      addLog(`ส่งออกรายงาน CSV (${appState.history.length} รายการ) สำเร็จ`, 'success');
+    }
+
+    function formatDuration(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      const h = Math.floor(s / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      const rem = s % 60;
+      const pad = n => String(n).padStart(2, '0');
+      return h > 0 ? `${h}:${pad(m)}:${pad(rem)}` : `${pad(m)}:${pad(rem)}`;
+    }
+
+    function getTodayKey() {
+      return new Date().toLocaleDateString('en-CA');
+    }
+
+    function rollDay() {
+      const today = getTodayKey();
+      if (appState.day && appState.day !== today) { appState.dailyLiters = 0; appState.dailyRuntimeSec = 0; }
+      appState.day = today;
+    }
+
+    function loadDailyStats() {
+      rollDay();
+      try {
+        const saved = JSON.parse(localStorage.getItem('aqua_daily_stats') || '{}');
+        if (saved && saved.date === getTodayKey()) {
+          appState.dailyLiters = Number(saved.liters) || 0;
+          appState.dailyRuntimeSec = Number(saved.runtimeSec) || 0;
+        }
+      } catch (_) {}
+      renderDailyStats();
+    }
+
+    function saveDailyStats() {
+      try {
+        if (appState.mode !== 'sim') localStorage.setItem('aqua_daily_stats', JSON.stringify({
+          date: getTodayKey(),
+          liters: Number(appState.dailyLiters.toFixed(2)),
+          runtimeSec: appState.dailyRuntimeSec
+        }));
+      } catch (_) {}
+    }
+
+    function updateDailyStats(currentLiters) {
+      rollDay();
+      if (appState.lastTrackedLiters !== null && appState.pump_status) {
+        const diff = currentLiters - appState.lastTrackedLiters;
+        if (diff > 0 && diff < 15) {
+          appState.dailyLiters += diff;
+          saveDailyStats();
+        }
+      }
+      appState.lastTrackedLiters = currentLiters;
+      renderDailyStats();
+    }
+
+    function renderDailyStats() {
+      const litersEl = document.getElementById('statTotalLiters');
+      const runtimeEl = document.getElementById('statTotalRuntime');
+      const avgTdsEl = document.getElementById('statAvgTds');
+      if (litersEl) litersEl.innerText = `${appState.dailyLiters.toFixed(1)} ลิตร`;
+      if (runtimeEl) runtimeEl.innerText = formatDuration(appState.dailyRuntimeSec);
+      if (avgTdsEl) {
+        if (appState.history.length > 0) {
+          const avg = Math.round(appState.history.reduce((sum, p) => sum + Number(p.tds || 0), 0) / appState.history.length);
+          avgTdsEl.innerText = `${avg} ppm`;
+        } else {
+          avgTdsEl.innerText = '-- ppm';
+        }
+      }
+    }
+
+    function triggerEmergencyStop() {
+      const before = [appState.auto_mode, appState.manual_pump];
+      appState.auto_mode = false;
+      appState.manual_pump = false;
+      if (appState.mode === 'sim') {
+        appState.pump_status = false;
+        showToast('หยุดปั๊ม (จำลอง)', 'danger');
+      } else {
+        if (!publishControl(true)) {
+          [appState.auto_mode, appState.manual_pump] = before;
+          showToast('ส่งคำสั่งหยุดไม่สำเร็จ! กรุณาตัดไฟที่ตัวเครื่อง', 'danger');
+          return;
+        }
+        appState.lastControlSentAt = Date.now();
+        showToast('ส่งคำสั่งหยุดแล้ว กำลังรอบอร์ดยืนยัน', 'info');
+        clearTimeout(appState.stopTimer);
+        appState.stopTimer = setTimeout(() => {
+          appState.stopTimer = 0;
+          showToast('บอร์ดไม่ยืนยันการหยุด! กรุณาตัดไฟที่ตัวเครื่อง', 'danger');
+        }, 6000);
+      }
+      renderControlUI();
+      renderDashboard();
+      addLog('[EMERGENCY STOP] สั่งหยุดปั๊มฉุกเฉิน', 'danger');
+    }
+
+    function applyThresholdsUI() {
+      const onVal = appState.auto_on_pct;
+      const offVal = appState.auto_off_pct;
+
+      const rangeOn = document.getElementById('rangeAutoOn');
+      const rangeOff = document.getElementById('rangeAutoOff');
+      const valOn = document.getElementById('valAutoOnPct');
+      const valOff = document.getElementById('valAutoOffPct');
+      const desc = document.getElementById('ctrlAutoDesc');
+      if (rangeOn) rangeOn.value = onVal;
+      if (rangeOff) rangeOff.value = offVal;
+      if (valOn) valOn.innerText = `${onVal}%`;
+      if (valOff) valOff.innerText = `${offVal}%`;
+      if (desc) desc.innerText = `เปิดปั๊มอัตโนมัติเมื่อน้ำ ≤${onVal}% และตัดปั๊มเมื่อน้ำ ≥${offVal}%`;
+
+      const highBadge = document.getElementById('tankScaleHighBadge');
+      const lowBadge = document.getElementById('tankScaleLowBadge');
+      const highLine = document.getElementById('tankLineHigh');
+      const lowLine = document.getElementById('tankLineLow');
+      if (highBadge) { highBadge.innerText = `ตัด ${offVal}%`; highBadge.style.bottom = `${offVal}%`; }
+      if (lowBadge) { lowBadge.innerText = `เปิด ${onVal}%`; lowBadge.style.bottom = `${onVal}%`; }
+      if (highLine) highLine.style.bottom = `${offVal}%`;
+      if (lowLine) lowLine.style.bottom = `${onVal}%`;
+      const kpiOn = document.getElementById('kpiTrackOn');
+      const kpiOff = document.getElementById('kpiTrackOff');
+      if (kpiOn) kpiOn.innerText = `เปิด ≤${onVal}%`;
+      if (kpiOff) kpiOff.innerText = `ตัด ≥${offVal}%`;
+      const bandFill = document.getElementById('rangeBandFill');
+      const bandLabel = document.getElementById('rangeBandLabel');
+      if (bandFill) {
+        bandFill.style.left = `${onVal}%`;
+        bandFill.style.width = `${Math.max(5, offVal - onVal)}%`;
+      }
+      if (bandLabel) bandLabel.innerText = `ช่วงทำงาน AUTO: เปิด ≤${onVal}% — ตัด ≥${offVal}%`;
+    }
+
+    function onThresholdChange(kind, rawVal, commit) {
+      appState.lastControlSentAt = Date.now();
+      const val = Number(rawVal);
+      if (kind === 'on') {
+        appState.auto_on_pct = Math.min(val, appState.auto_off_pct - 10);
+      } else {
+        appState.auto_off_pct = Math.max(val, appState.auto_on_pct + 10);
+      }
+      if (appState.mode !== 'sim') localStorage.setItem('aqua_thresholds', JSON.stringify({
+        on: appState.auto_on_pct,
+        off: appState.auto_off_pct
+      }));
+      applyThresholdsUI();
+      if (appState.mode === 'sim') {
+        evaluateSimPump();
+        renderDashboard();
+      } else if (commit) {
+        publishControl();
+      }
+    }
+
+    function resetThresholds() {
+      appState.lastControlSentAt = Date.now();
+      appState.auto_on_pct = 40;
+      appState.auto_off_pct = 80;
+      if (appState.mode !== 'sim') localStorage.setItem('aqua_thresholds', JSON.stringify({ on: 40, off: 80 }));
+      applyThresholdsUI();
+      addLog('รีเซ็ตเกณฑ์ปั๊มอัตโนมัติเป็นค่าเริ่มต้น (40% / 80%)', 'info');
+      if (appState.mode === 'sim') {
+        evaluateSimPump();
+        renderDashboard();
+      } else {
+        publishControl();
+      }
+    }
+
+    function evaluateAlerts() {
+      const banner = document.getElementById('alertBanner');
+      const textEl = document.getElementById('alertBannerText');
+      if (!banner || !textEl) return;
+
+      let key = '';
+      let msg = '';
+      let level = 'warning';
+
+      const FAULTS = { level_sensor: 'เซนเซอร์ระดับน้ำอ่านค่าไม่ได้', batt_sensor: 'อ่านแรงดันแบตเตอรี่ไม่ได้', low_battery: 'แบตเตอรี่ต่ำ', pump_timeout: 'ปั๊มทำงานนานเกินกำหนด (กดหยุดฉุกเฉินเพื่อรีเซ็ต)' };
+      if (appState.hasData && !appState.isStale && FAULTS[appState.fault]) {
+        key = 'fault_' + appState.fault;
+        msg = `บอร์ดล็อกปั๊ม: ${FAULTS[appState.fault]}`;
+        level = 'danger';
+      } else if (appState.hasData && appState.tds_out >= 450) {
+        key = 'tds_high';
+        msg = `แจ้งเตือน: คุณภาพน้ำ TDS สูงเกินเกณฑ์ (${appState.tds_out} ppm) ควรตรวจเช็กไส้กรอง!`;
+        level = 'danger';
+      } else if (appState.hasData && appState.battery_voltage > 0 && appState.battery_voltage < 22.0) {
+        key = 'batt_low';
+        msg = `แจ้งเตือน: แรงดันแบตเตอรี่ต่ำกว่าเกณฑ์ (${appState.battery_voltage.toFixed(2)} V)`;
+        level = 'danger';
+      } else if (appState.isStale && appState.mode === 'mqtt') {
+        key = 'esp_offline';
+        msg = 'แจ้งเตือน: ไม่ได้รับข้อมูลจากบอร์ด ESP32 เกิน 15 วินาที';
+        level = 'warning';
+      }
+
+      if (!key) {
+        banner.classList.remove('show', 'danger', 'warning');
+        appState.alertDismissedKey = '';
+        return;
+      }
+
+      if (appState.alertDismissedKey === key) return;
+
+      banner.classList.remove('danger', 'warning');
+      banner.classList.add('show', level);
+      textEl.innerText = msg;
+    }
+
+    function dismissAlertBanner() {
+      const banner = document.getElementById('alertBanner');
+      if (banner) banner.classList.remove('show');
+      if (appState.fault && appState.fault !== 'none') { appState.alertDismissedKey = 'fault_' + appState.fault; return; }
+      if (appState.hasData && appState.tds_out >= 450) appState.alertDismissedKey = 'tds_high';
+      else if (appState.hasData && appState.battery_voltage < 22.0) appState.alertDismissedKey = 'batt_low';
+      else if (appState.isStale) appState.alertDismissedKey = 'esp_offline';
+    }
+
+    function setGauge(arcId, valId, pct, color) {
+      const arc = document.getElementById(arcId);
+      const valEl = document.getElementById(valId);
+      const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+      const circum = 175.9;
+      if (arc) {
+        arc.style.strokeDashoffset = (circum - (clamped / 100) * circum).toFixed(1);
+        if (color) arc.style.stroke = color;
+      }
+      if (valEl) valEl.innerText = `${clamped}%`;
+    }
+
+    function renderDiagnostics(battPct) {
+      battPct = isNaN(battPct) ? 0 : Math.max(0, Math.min(100, battPct));
+      const tds = appState.tds_out;
+      let purityPct = 100;
+      if (tds <= 50) purityPct = Math.round(100 - (tds / 50) * 6);
+      else if (tds < 450) purityPct = Math.round(94 - ((tds - 50) / 400) * 54);
+      else purityPct = Math.max(5, Math.round(40 - ((tds - 450) / 200) * 35));
+
+      const filterPct = tds <= 50 ? Math.max(88, 100 - Math.round(tds * 0.2)) : Math.max(15, purityPct - 4);
+      const purityColor = tds <= 50 ? 'var(--success)' : tds < 450 ? 'var(--cyan)' : 'var(--danger)';
+      const filterColor = filterPct >= 80 ? 'var(--cyan)' : filterPct >= 50 ? 'var(--warning)' : 'var(--danger)';
+      const battColor = battPct >= 50 ? 'var(--success)' : battPct >= 20 ? 'var(--warning)' : 'var(--danger)';
+
+      setGauge('gaugePurityArc', 'gaugePurityVal', purityPct, purityColor);
+      setGauge('gaugeFilterArc', 'gaugeFilterVal', filterPct, filterColor);
+      setGauge('gaugeBattArc', 'gaugeBattVal', battPct, battColor);
+
+      const pSub = document.getElementById('gaugePuritySub');
+      const fSub = document.getElementById('gaugeFilterSub');
+      const bSub = document.getElementById('gaugeBattSub');
+      if (pSub) pSub.innerText = tds <= 50 ? 'น้ำ RO บริสุทธิ์สูง' : tds < 450 ? 'ผ่านเกณฑ์น้ำดื่ม' : 'เกินเกณฑ์! ควรตรวจสอบ';
+      if (fSub) fSub.innerText = filterPct >= 80 ? 'ไส้กรองสภาพดีเยี่ยม' : filterPct >= 50 ? 'ควรเตรียมตรวจเช็ก' : 'แนะนำเปลี่ยนไส้กรอง';
+      if (bSub) bSub.innerText = `${appState.battery_voltage.toFixed(2)} V (18650 6S)`;
+
+      const diagText = document.getElementById('diagSummaryText');
+      const runtimeEst = document.getElementById('diagRuntimeEst');
+      const estHours = Math.max(0.5, (battPct / 100) * 10.5).toFixed(1);
+      if (runtimeEst) runtimeEst.innerText = `สำรองไฟ (ประมาณ): ~${estHours} ชม.`;
+      if (diagText) {
+        if (tds >= 450) diagText.innerText = 'ค่า TDS สูงเกินเกณฑ์ แนะนำให้ตรวจสอบไส้กรอง';
+        else if (appState.battery_voltage < 22.0) diagText.innerText = 'แรงดันแบตเตอรี่ต่ำ ควรพักการใช้งานปั๊มชั่วคราว';
+        else if (appState.pump_status) diagText.innerText = 'ระบบกำลังกรองน้ำเข้าถังเก็บตามปกติ';
+        else diagText.innerText = 'ระบบพร้อมทำงาน น้ำสะอาดและแบตเตอรี่อยู่ในเกณฑ์ปกติ';
+      }
+    }
+
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      if (!container) return;
+      const toast = document.createElement('div');
+      toast.className = `toast ${type}`;
+      const dot = document.createElement('span'); dot.className = 'toast-dot';
+      const txt = document.createElement('span'); txt.textContent = msg;
+      toast.append(dot, txt);
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.classList.add('hide');
+        setTimeout(() => toast.remove(), 260);
+      }, 2800);
+    }
+
+    let _pageVisible = !document.hidden;
+    document.addEventListener('visibilitychange', () => {
+      _pageVisible = !document.hidden;
+      document.body.classList.toggle('tab-hidden', document.hidden);
+    });
+
+    let _logCache = null, _logSaveTimer = 0;
+    function flushLogs() {
+      if (!_logCache) return;
+      try { localStorage.setItem('aqua_event_logs', JSON.stringify(_logCache)); } catch (_) {}
+    }
+    window.addEventListener('pagehide', flushLogs);
+
+    function addLog(msg, type = 'info') {
+      const timeStr = new Date().toTimeString().split(' ')[0];
+      renderLogRow(timeStr, msg, type);
+
+      if (!_logCache) {
+        try { _logCache = JSON.parse(localStorage.getItem('aqua_event_logs') || '[]'); } catch (_) { _logCache = []; }
+        if (!Array.isArray(_logCache)) _logCache = [];
+      }
+      _logCache.push({ time: timeStr, msg, type });
+      while (_logCache.length > 60) _logCache.shift();
+      clearTimeout(_logSaveTimer);
+      _logSaveTimer = setTimeout(flushLogs, 1500);
+    }
+
+    function loadPersistedHistory() {
+      try {
+        const savedChart = JSON.parse(localStorage.getItem('aqua_chart_history') || '[]');
+        if (Array.isArray(savedChart)) {
+          appState.history = savedChart.slice(-30);
+        }
+      } catch (_) {}
+
+      try {
+        const savedLogs = JSON.parse(localStorage.getItem('aqua_event_logs') || '[]');
+        if (Array.isArray(savedLogs)) {
+          savedLogs.forEach(item => {
+            if (item && item.time && item.msg) {
+              renderLogRow(item.time, item.msg, item.type || 'info');
+            }
+          });
+        }
+      } catch (_) {}
+    }
+
+    function clearEventLogs() {
+      document.getElementById('eventLogsList').innerHTML = '';
+      _logCache = []; clearTimeout(_logSaveTimer);
+      localStorage.removeItem('aqua_event_logs');
+      addLog('ล้างประวัติบันทึกเหตุการณ์แล้ว', 'info');
+    }
+
+    function applyTheme(theme) {
+      appState.theme = theme;
+      const html = document.documentElement;
+      const btn = document.getElementById('btnThemeToggle');
+      const icon = document.getElementById('themeIcon');
+      if (theme === 'dark') {
+        html.setAttribute('data-theme', 'dark');
+        if (btn) btn.title = 'สลับเป็นโหมดสว่าง (Light)';
+        icon.innerHTML = '<circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>';
+      } else {
+        html.removeAttribute('data-theme');
+        if (btn) btn.title = 'สลับเป็นโหมดมืด (Dark)';
+        icon.innerHTML = '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>';
+      }
+      localStorage.setItem('aqua_theme', theme);
+    }
+
+    function toggleTheme() {
+      applyTheme(appState.theme === 'light' ? 'dark' : 'light');
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      const savedTheme = localStorage.getItem('aqua_theme') || 'dark';
+      applyTheme(savedTheme);
+
+      try {
+        const savedThresh = JSON.parse(localStorage.getItem('aqua_thresholds') || '{}');
+        if (savedThresh.on >= 10 && savedThresh.off <= 95 && savedThresh.off >= savedThresh.on + 10) {
+          appState.auto_on_pct = savedThresh.on;
+          appState.auto_off_pct = savedThresh.off;
+        }
+      } catch (_) {}
+      applyThresholdsUI();
+
+      loadPersistedHistory();
+      loadDailyStats();
+      renderControlUI();
+      const savedPage = localStorage.getItem('aqua_active_page') || 'water';
+      switchPage(savedPage);
+      renderChart();
+      connectMQTT();
+
+      // 1-second Pump Runtime Timer
+      setInterval(() => {
+        const timerEl = document.getElementById('ctrlPumpTimer');
+        rollDay();
+        if (appState.pump_status && !appState.isStale) {
+          appState.pumpSessionSec += 1;
+          appState.dailyRuntimeSec += 1;
+          if (appState.dailyRuntimeSec % 5 === 0) saveDailyStats();
+          if (timerEl) timerEl.innerText = formatDuration(appState.pumpSessionSec);
+          if (isDashboardPageActive()) renderDailyStats();
+        } else if (appState.pumpSessionSec > 0) {
+          appState.pumpSessionSec = 0;
+          if (timerEl) timerEl.innerText = '00:00';
+        }
+      }, 1000);
+
+      // Stale data watchdog (detect if ESP32 stops sending for > 15s)
+      setInterval(() => {
+        if (appState.mqttConnected && appState.hasData && appState.lastUpdate && !appState.isStale) {
+          if (Date.now() - appState.lastUpdate.getTime() > 15000) {
+            appState.isStale = true;
+            setConnUI('error', 'Disconnect', 'บอร์ดขาดการติดต่อ', '✖ ไม่ได้รับข้อมูลเกิน 15 วินาที', 40, 'var(--danger)');
+            addLog('ไม่ได้รับข้อมูลจาก ESP32 เกิน 15 วินาที', 'warning');
+            evaluateAlerts();
+          }
+        }
+      }, 5000);
+
+      // Splash reveal
+      setTimeout(() => {
+        document.getElementById('splashOverlay').classList.add('hide');
+        document.body.classList.add('ready');
+      }, 750);
+    });
+  </script>
+
+</body>
+
+</html>
